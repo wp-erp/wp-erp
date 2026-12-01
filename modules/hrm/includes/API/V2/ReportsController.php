@@ -6,6 +6,7 @@
  *   GET /erp/v2/reports                        — report catalogue (key/title/description).
  *   GET /erp/v2/reports/age-profile            — age breakdown by department.
  *   GET /erp/v2/reports/gender-profile         — gender ratio.
+ *   GET /erp/v2/reports/blood-group            — blood group split + active employee list.
  *   GET /erp/v2/reports/headcount              — headcount-by-month chart + active list.
  *   GET /erp/v2/reports/salary-history         — compensation history per active employee.
  *   GET /erp/v2/reports/years-of-service       — hire anniversaries grouped by month/day.
@@ -76,6 +77,18 @@ class ReportsController extends RestController {
 				[
 					'methods'             => WP_REST_Server::READABLE,
 					'callback'            => [ $this, 'get_gender_profile' ],
+					'permission_callback' => [ $this, 'permission_view' ],
+				],
+			]
+		);
+
+		register_rest_route(
+			$this->namespace,
+			'/' . $this->rest_base . '/blood-group',
+			[
+				[
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => [ $this, 'get_blood_group_profile' ],
 					'permission_callback' => [ $this, 'permission_view' ],
 				],
 			]
@@ -268,6 +281,82 @@ class ReportsController extends RestController {
 			[
 				'rows'          => $rows,
 				'by_department' => $by_department,
+			]
+		);
+	}
+
+	// -----------------------------------------------------------------
+	// Blood group profile
+	// -----------------------------------------------------------------
+
+	/**
+	 * GET /reports/blood-group.
+	 *
+	 * Active employees grouped by the `blood_group` user meta: one row per group
+	 * (plus "Unspecified" for anyone without one) and a Total row, each with a
+	 * count and percentage, and the employee list behind them.
+	 *
+	 * @return WP_REST_Response
+	 */
+	public function get_blood_group_profile(): WP_REST_Response {
+		global $wpdb;
+
+		$groups = [ 'a+', 'a-', 'b+', 'b-', 'ab+', 'ab-', 'o+', 'o-' ];
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$results = (array) $wpdb->get_results(
+			"SELECT e.user_id, e.employee_id, d.title AS department, um.meta_value AS blood_group
+			FROM {$wpdb->prefix}erp_hr_employees AS e
+			LEFT JOIN {$wpdb->usermeta} AS um ON um.user_id = e.user_id AND um.meta_key = 'blood_group'
+			LEFT JOIN {$wpdb->prefix}erp_hr_depts AS d ON d.id = e.department
+			WHERE e.status = 'active'
+			ORDER BY e.user_id"
+		);
+
+		$counts    = array_fill_keys( array_merge( $groups, [ '' ] ), 0 );
+		$employees = [];
+
+		foreach ( $results as $row ) {
+			$group = strtolower( trim( (string) $row->blood_group ) );
+			if ( ! in_array( $group, $groups, true ) ) {
+				$group = '';
+			}
+			++$counts[ $group ];
+
+			$employees[] = [
+				'user_id'     => (int) $row->user_id,
+				'employee_id' => (string) $row->employee_id,
+				'name'        => erp_hr_get_employee_name( (int) $row->user_id ),
+				'department'  => (string) $row->department,
+				'blood_group' => $group,
+			];
+		}
+
+		usort( $employees, static fn( $a, $b ) => strcasecmp( $a['name'], $b['name'] ) );
+
+		$total = count( $results );
+		$rows  = [];
+
+		foreach ( $counts as $group => $count ) {
+			$rows[] = [
+				'group'      => $group,
+				'label'      => '' === $group ? __( 'Unspecified', 'erp' ) : strtoupper( $group ),
+				'count'      => $count,
+				'percentage' => $total ? round( $count * 100 / $total, 2 ) . '%' : '0%',
+			];
+		}
+
+		$rows[] = [
+			'group'      => 'total',
+			'label'      => __( 'Total', 'erp' ),
+			'count'      => $total,
+			'percentage' => $total ? '100%' : '0%',
+		];
+
+		return rest_ensure_response(
+			[
+				'rows'      => $rows,
+				'employees' => $employees,
 			]
 		);
 	}
