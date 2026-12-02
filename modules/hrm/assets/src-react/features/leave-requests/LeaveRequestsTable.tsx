@@ -241,6 +241,7 @@ export function LeaveRequestsTable( {
 									<PersonCell
 										name={ req.name }
 										avatar={ req.avatar }
+										meta={ req.employee_id }
 									/>
 								) : (
 									<span className="text-muted-foreground">

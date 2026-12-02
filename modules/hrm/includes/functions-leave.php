@@ -1527,10 +1527,14 @@ function erp_hr_get_leave_requests( $args = [], $cached = true ) {
         $where .= $wpdb->prepare( " AND request.id = %d", $args['request_id'] );
     }
 
-    // filter by name
+    // filter by name or employee ID
     if ( ! empty( $args['s'] ) ) {
         $like_s = '%' . $wpdb->esc_like( $args['s'] ) . '%';
-        $where .= $wpdb->prepare( " AND u.display_name like %s ", $like_s );
+        $where .= $wpdb->prepare(
+            " AND ( u.display_name like %s OR request.user_id IN ( SELECT user_id FROM {$wpdb->prefix}erp_hr_employees WHERE employee_id like %s ) ) ",
+            $like_s,
+            $like_s
+        );
     }
 
     // filter by leave status (approved, pending, rejected)

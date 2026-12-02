@@ -512,7 +512,7 @@ function LeaveRequestsInner(): JSX.Element {
 								onChange={ ( e ) =>
 									setSearchInput( e.target.value )
 								}
-								placeholder={ __( 'Search', 'erp' ) }
+								placeholder={ __( 'Search name or employee ID', 'erp' ) }
 								className="h-9 w-60 rounded-md border-border pl-9 text-sm"
 								aria-label={ __(
 									'Search leave requests by employee',
