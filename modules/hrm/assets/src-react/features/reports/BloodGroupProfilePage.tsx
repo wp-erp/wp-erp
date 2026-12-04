@@ -73,10 +73,13 @@ export function BloodGroupProfilePage(): JSX.Element {
 				empty={ rows.length === 0 }
 				emptyText={ __( 'No employee data available.', 'erp' ) }
 			>
+				{ /* Chart and summary table side by side; stacked on narrow screens. */ }
+				<div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
 				{ pieData.length > 0 ? (
-					<div className="mb-5 border-b border-border pb-5">
+					<div className="flex h-full flex-col">
 						<h3 className="mb-3 text-sm font-semibold text-foreground">{ __( 'Blood Group Ratio', 'erp' ) }</h3>
-						<ChartContainer config={ pieConfig } className="mx-auto aspect-square h-[260px]">
+						<div className="flex flex-1 items-center justify-center">
+						<ChartContainer config={ pieConfig } className="aspect-square h-[260px]">
 							<PieChart>
 								<ChartTooltip content={ <ChartTooltipContent nameKey="key" hideLabel /> } />
 								<Pie data={ pieData } dataKey="value" nameKey="key" innerRadius={ 60 } strokeWidth={ 4 } label>
@@ -84,12 +87,13 @@ export function BloodGroupProfilePage(): JSX.Element {
 								</Pie>
 							</PieChart>
 						</ChartContainer>
+						</div>
 					</div>
 				) : null }
 
 				<div className="erp-card-in overflow-hidden rounded-[10px] border border-border bg-card shadow-sm">
 					<div className="overflow-x-auto">
-						<table className="w-full min-w-160 text-left">
+						<table className="w-full text-left">
 							<thead className="border-b border-border bg-card">
 								<tr className="h-10">
 									<th scope="col" className="whitespace-nowrap px-4 text-[12px] font-normal uppercase leading-[1.4] tracking-normal text-muted-foreground">{ __( 'Blood Group', 'erp' ) }</th>
@@ -104,7 +108,7 @@ export function BloodGroupProfilePage(): JSX.Element {
 										<tr
 											key={ row.group || 'none' }
 											className={ [
-												'h-14 border-b border-border last:border-b-0',
+												'h-11 border-b border-border last:border-b-0',
 												isTotal ? 'bg-muted/30 font-semibold text-foreground' : 'bg-card hover:bg-muted/40',
 											].join( ' ' ) }
 										>
@@ -117,6 +121,7 @@ export function BloodGroupProfilePage(): JSX.Element {
 							</tbody>
 						</table>
 					</div>
+				</div>
 				</div>
 
 				<div className="mt-6 border-t border-border pt-6">
