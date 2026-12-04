@@ -34,6 +34,7 @@ export interface LeaveRequest {
 	readonly user_id:       number | null;
 	readonly name:          string;
 	readonly avatar:        string | null;
+	readonly employee_id?:  string;
 	readonly leave_id:      number | null;
 	readonly policy_name:   string;
 	readonly start_date:    string | null;

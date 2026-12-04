@@ -5,7 +5,8 @@
  * Import: parse a CSV client-side, map known columns to the create payload, and
  * POST the rows to `POST /erp/v2/employees/import` (bulk create, per-row error
  * report). Export: fetch the current employee list and stream it to a CSV
- * download — no backend endpoint, matching the legacy client-side export.
+ * download. Rows come from `GET /erp/v2/employees/export`, which carries every
+ * exportable field (the list endpoint only has the directory columns).
  */
 
 import { __ } from '@/shared/i18n';
@@ -262,54 +263,64 @@ export function importTemplateCsv(): string {
 	return `${ header }\n${ sample }\n`;
 }
 
-interface ExportListItem {
-	readonly employee_id?:   string;
-	readonly first_name?:    string;
-	readonly last_name?:     string;
-	readonly email?:         string;
-	readonly employee_type?: string | null;
-	readonly status?:        string | null;
-	readonly hire_date?:     string | null;
-	readonly department?:    { name?: string; label?: string } | null;
-	readonly designation?:   { name?: string; label?: string } | null;
-	readonly location?:      { name?: string; label?: string } | null;
-	readonly reporting_to?:  { name?: string; label?: string } | null;
-}
-
-function embedName( value: { name?: string; label?: string } | null | undefined ): string {
-	return value?.name ?? value?.label ?? '';
-}
+/** One row of `GET /employees/export`: every exportable field, keyed like the CSV. */
+type ExportListItem = Readonly< Record< string, string | null | undefined > >;
 
 /**
  * Exportable column. `key` is the CSV header (kept identical to the import
- * column keys so an exported file round-trips back through import), `label` is
- * the human-facing checkbox label, `value` pulls the cell from a list item.
+ * column keys so an exported file round-trips back through import) and the
+ * field name in the export row; `label` is the human-facing checkbox label.
  */
 export interface ExportField {
 	readonly key:   string;
 	readonly label: string;
-	readonly value: ( emp: ExportListItem ) => string;
 }
 
 export const EXPORT_FIELDS: readonly ExportField[] = [
-	{ key: 'employee_id', label: __( 'Employee ID', 'erp' ),  value: ( e ) => e.employee_id ?? '' },
-	{ key: 'first_name',  label: __( 'First Name', 'erp' ),   value: ( e ) => e.first_name ?? '' },
-	{ key: 'last_name',   label: __( 'Last Name', 'erp' ),    value: ( e ) => e.last_name ?? '' },
-	{ key: 'email',       label: __( 'User Email', 'erp' ),   value: ( e ) => e.email ?? '' },
-	{ key: 'type',        label: __( 'Type', 'erp' ),         value: ( e ) => e.employee_type ?? '' },
-	{ key: 'status',      label: __( 'Status', 'erp' ),       value: ( e ) => e.status ?? '' },
-	{ key: 'hiring_date', label: __( 'Hiring Date', 'erp' ),  value: ( e ) => e.hire_date ?? '' },
-	{ key: 'department',  label: __( 'Department', 'erp' ),   value: ( e ) => embedName( e.department ) },
-	{ key: 'designation', label: __( 'Designation', 'erp' ),  value: ( e ) => embedName( e.designation ) },
-	{ key: 'location',    label: __( 'Location', 'erp' ),     value: ( e ) => embedName( e.location ) },
-	{ key: 'reporting_to', label: __( 'Reporting To', 'erp' ), value: ( e ) => embedName( e.reporting_to ) },
+	{ key: 'employee_id',     label: __( 'Employee ID', 'erp' ) },
+	{ key: 'first_name',      label: __( 'First Name', 'erp' ) },
+	{ key: 'middle_name',     label: __( 'Middle Name', 'erp' ) },
+	{ key: 'last_name',       label: __( 'Last Name', 'erp' ) },
+	{ key: 'email',           label: __( 'User Email', 'erp' ) },
+	{ key: 'type',            label: __( 'Type', 'erp' ) },
+	{ key: 'status',          label: __( 'Status', 'erp' ) },
+	{ key: 'hiring_date',     label: __( 'Hiring Date', 'erp' ) },
+	{ key: 'end_date',        label: __( 'End Date', 'erp' ) },
+	{ key: 'department',      label: __( 'Department', 'erp' ) },
+	{ key: 'designation',     label: __( 'Designation', 'erp' ) },
+	{ key: 'location',        label: __( 'Location', 'erp' ) },
+	{ key: 'reporting_to',    label: __( 'Reporting To', 'erp' ) },
+	{ key: 'hiring_source',   label: __( 'Source of Hire', 'erp' ) },
+	{ key: 'pay_rate',        label: __( 'Pay Rate', 'erp' ) },
+	{ key: 'pay_type',        label: __( 'Pay Type', 'erp' ) },
+	{ key: 'date_of_birth',   label: __( 'Date of Birth', 'erp' ) },
+	{ key: 'gender',          label: __( 'Gender', 'erp' ) },
+	{ key: 'marital_status',  label: __( 'Marital Status', 'erp' ) },
+	{ key: 'blood_group',     label: __( 'Blood Group', 'erp' ) },
+	{ key: 'nationality',     label: __( 'Nationality', 'erp' ) },
+	{ key: 'phone',           label: __( 'Phone', 'erp' ) },
+	{ key: 'work_phone',      label: __( 'Work Phone', 'erp' ) },
+	{ key: 'mobile',          label: __( 'Mobile', 'erp' ) },
+	{ key: 'other_email',     label: __( 'Other Email', 'erp' ) },
+	{ key: 'father_name',     label: __( "Father's name", 'erp' ) },
+	{ key: 'mother_name',     label: __( "Mother's name", 'erp' ) },
+	{ key: 'spouse_name',     label: __( "Spouse's name", 'erp' ) },
+	{ key: 'street_1',        label: __( 'Street 1', 'erp' ) },
+	{ key: 'street_2',        label: __( 'Street 2', 'erp' ) },
+	{ key: 'city',            label: __( 'City', 'erp' ) },
+	{ key: 'state',           label: __( 'State', 'erp' ) },
+	{ key: 'country',         label: __( 'Country', 'erp' ) },
+	{ key: 'postal_code',     label: __( 'Postal Code', 'erp' ) },
+	{ key: 'driving_license', label: __( 'Driving License', 'erp' ) },
+	{ key: 'hobbies',         label: __( 'Hobbies', 'erp' ) },
+	{ key: 'user_url',        label: __( 'Website', 'erp' ) },
+	{ key: 'description',     label: __( 'Biography', 'erp' ) },
 ];
 
 export const EXPORT_FIELD_KEYS: readonly string[] = EXPORT_FIELDS.map( ( f ) => f.key );
 
 /**
- * Fetch the employee list for the given status and build a CSV string. Pulls a
- * single large page — adequate for the free list sizes; pro can override.
+ * Fetch the employees of the given status and build a CSV string.
  *
  * `fieldKeys` restricts the output to the selected columns (in canonical order);
  * when omitted or empty, every field is exported.
@@ -318,14 +329,14 @@ export async function buildEmployeesCsv( status: string, fieldKeys?: readonly st
 	const wanted = fieldKeys && fieldKeys.length > 0 ? new Set( fieldKeys ) : null;
 	const fields = wanted ? EXPORT_FIELDS.filter( ( f ) => wanted.has( f.key ) ) : EXPORT_FIELDS;
 
-	// The list endpoint caps `per_page` at 100 (anything larger fails REST
+	// The export endpoint caps `per_page` at 100 (anything larger fails REST
 	// validation with a 400), so walk the pages until a short page signals the
 	// end. Bounded at 100 pages (10k employees) as a runaway guard.
 	const PER_PAGE = 100;
 	const items: ExportListItem[] = [];
 	for ( let page = 1; page <= 100; page++ ) {
 		const batch = await request< ExportListItem[] >(
-			restPath( 'v2', '/employees', { per_page: PER_PAGE, page, status } )
+			restPath( 'v2', '/employees/export', { per_page: PER_PAGE, page, status } )
 		);
 		if ( ! Array.isArray( batch ) || batch.length === 0 ) {
 			break;
@@ -338,7 +349,7 @@ export async function buildEmployeesCsv( status: string, fieldKeys?: readonly st
 
 	const lines = [ fields.map( ( f ) => f.key ).join( ',' ) ];
 	for ( const emp of items ) {
-		lines.push( fields.map( ( f ) => csvCell( f.value( emp ) ) ).join( ',' ) );
+		lines.push( fields.map( ( f ) => csvCell( String( emp[ f.key ] ?? '' ) ) ).join( ',' ) );
 	}
 
 	return lines.join( '\n' ) + '\n';
