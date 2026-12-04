@@ -103,6 +103,7 @@ export function requiredFields( mode: FormMode, isManager = true ): readonly str
 		'type',
 		'status',
 		'hiring_date',
+		'blood_group',
 	];
 
 	if ( mode === 'edit' && ! isManager ) {
@@ -119,6 +120,7 @@ export function requiredFields( mode: FormMode, isManager = true ): readonly str
 export const FIELD_LABELS: Record< string, string > = {
 	first_name:    __( 'First Name', 'erp' ),
 	middle_name:   __( 'Middle Name', 'erp' ),
+	blood_group:   __( 'Blood Group', 'erp' ),
 	last_name:     __( 'Last Name', 'erp' ),
 	employee_id:   __( 'Employee ID', 'erp' ),
 	email:         __( 'Email', 'erp' ),
@@ -177,6 +179,10 @@ export function validateEmployeeForm(
 		if ( ! ( form[ key ] ?? '' ).trim() ) {
 			next[ key ] = __( 'This field is required.', 'erp' );
 		}
+	}
+	// Legacy forms stored "-1" for "no blood group"; that is still unset.
+	if ( ( form.blood_group ?? '' ) === '-1' ) {
+		next.blood_group = __( 'This field is required.', 'erp' );
 	}
 	// Custom fields carry their own `required` flag, set in the Custom Field
 	// Builder. It was rendered as an asterisk and never enforced, so the form

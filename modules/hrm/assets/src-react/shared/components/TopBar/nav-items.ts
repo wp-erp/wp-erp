@@ -477,6 +477,13 @@ export const TOPBAR_NAV_ITEMS: ReadonlyArray< NavItem > = [
 				description:  __( 'Workforce differentiation by gender', 'erp' ),
 			},
 			{
+				id:           'reports-blood-group',
+				label:        __( 'Blood Group Profile', 'erp' ),
+				to:           '/reports/blood-group',
+				capabilities: [ 'erp_hr_manager' ],
+				description:  __( 'Employees by blood group', 'erp' ),
+			},
+			{
 				id:           'reports-headcount',
 				label:        __( 'Head Count', 'erp' ),
 				to:           '/reports/headcount',
