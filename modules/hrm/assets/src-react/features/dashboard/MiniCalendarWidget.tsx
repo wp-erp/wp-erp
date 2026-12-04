@@ -2,11 +2,11 @@
  * Dashboard "Calendar" card — a medium month grid with named leave / holiday
  * chips inside each day cell (Figma HRM-Redesign-2024 dashboard calendar). It
  * reads the same `erp/v2/leave-calendar` data as the full `/leave/calendar`
- * page (own scope); each day shows up to two event chips + a "+N more" overflow
- * that the hover tooltip expands. "View" opens the full calendar.
+ * page (own scope); each day shows up to two event chips + a "+N more" button
+ * that opens the full list for that day. "View" opens the full calendar.
  */
 
-import { Button, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger, toast } from '@wedevs/plugin-ui';
+import { Button, Popover, PopoverContent, PopoverTrigger, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger, toast } from '@wedevs/plugin-ui';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useSelect } from '@wordpress/data';
 import { useMemo, useState } from 'react';
@@ -293,9 +293,39 @@ export function MiniCalendarWidget(): JSX.Element {
 														)
 													) }
 													{ extra > 0 ? (
-														<span className="px-1 text-[11px] font-medium text-muted-foreground">
-															{ sprintf( __( '+%d more', 'erp' ), extra ) }
-														</span>
+														<Popover>
+															<PopoverTrigger
+																render={
+																	<button
+																		type="button"
+																		className="w-fit cursor-pointer rounded px-1 text-left text-[11px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+																	>
+																		{ sprintf( __( '+%d more', 'erp' ), extra ) }
+																	</button>
+																}
+															/>
+															<PopoverContent align="start" sideOffset={ 6 } className="w-64 max-w-[calc(100vw-32px)] rounded-xl border border-border bg-popover p-3 text-popover-foreground shadow-lg">
+																<p className="m-0 mb-2 text-xs font-semibold text-foreground">
+																	{ day.toLocaleDateString( undefined, { weekday: 'long', month: 'short', day: 'numeric' } ) }
+																</p>
+																<div className="flex max-h-64 flex-col gap-1 overflow-y-auto">
+																	{ chips.map( ( { ev, holiday }, i ) =>
+																		holiday ? (
+																			<span
+																				key={ i }
+																				className="truncate rounded px-1.5 py-0.5 text-[11px] font-medium text-white"
+																				style={ { backgroundColor: ev.color || HOLIDAY_COLOR } }
+																				title={ ev.title }
+																			>
+																				{ ev.title }
+																			</span>
+																		) : (
+																			<LeaveChip key={ i } ev={ ev } />
+																		)
+																	) }
+																</div>
+															</PopoverContent>
+														</Popover>
 													) : null }
 												</span>
 											) : null }
