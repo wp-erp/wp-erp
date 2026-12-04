@@ -186,7 +186,7 @@ class LeaveRequestsController extends RestController {
 
 		// Column sort (F18): whitelist against the same keys the model maps. Any
 		// other value falls through to `created_at` in the model layer.
-		$allowed_orderby = [ 'created_at', 'start_date', 'end_date', 'name', 'days', 'policy', 'last_status', 'available' ];
+		$allowed_orderby = [ 'created_at', 'start_date', 'end_date', 'name', 'days', 'policy', 'last_status', 'available', 'upcoming' ];
 		$orderby         = sanitize_key( (string) ( $request['orderby'] ?? 'created_at' ) );
 		$orderby         = \in_array( $orderby, $allowed_orderby, true ) ? $orderby : 'created_at';
 

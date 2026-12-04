@@ -1427,6 +1427,14 @@ function erp_hr_get_leave_requests( $args = [], $cached = true ) {
         'available'   => 'request.leave_entitlement_id',
     ];
 
+    // "upcoming": leave that has not ended yet first, soonest start first, then
+    // past leave, most recent first. The day it is measured from goes into the
+    // args so it is part of the cache key below.
+    if ( 'upcoming' === $args['orderby'] ) {
+        // Leave dates are stored as midnight in the site timezone; so is this.
+        $args['upcoming_from'] = erp_current_datetime()->setTime( 0, 0, 0 )->getTimestamp();
+    }
+
     $args['orderby'] = isset( $orderby_map[ $args['orderby'] ] )
         ? $orderby_map[ $args['orderby'] ]
         : 'request.created_at';
@@ -1465,6 +1473,15 @@ function erp_hr_get_leave_requests( $args = [], $cached = true ) {
     $groupby = '';
     $order   = strtoupper( $args['order'] ) === 'ASC' ? 'ASC' : 'DESC';
     $orderby = " ORDER BY {$args['orderby']} {$order}";
+
+    if ( ! empty( $args['upcoming_from'] ) ) {
+        $from    = absint( $args['upcoming_from'] );
+        $orderby = " ORDER BY ( request.end_date < {$from} ) ASC, IF( request.end_date >= {$from}, request.start_date, -request.start_date ) ASC, request.created_at ASC";
+    } elseif ( 'request.start_date' === $args['orderby'] ) {
+        // Same leave date: whoever applied first comes first.
+        $orderby .= ', request.created_at ASC';
+    }
+
     $offset = absint( $args['offset'] );
     $number = absint( $args['number'] );
     $limit  = $args['number'] == '-1' ? '' : $wpdb->prepare(" LIMIT %d, %d", $offset, $number);
