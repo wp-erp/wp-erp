@@ -186,7 +186,7 @@ class LeaveRequestsController extends RestController {
 
 		// Column sort (F18): whitelist against the same keys the model maps. Any
 		// other value falls through to `created_at` in the model layer.
-		$allowed_orderby = [ 'created_at', 'start_date', 'end_date', 'name', 'days', 'policy', 'last_status', 'available' ];
+		$allowed_orderby = [ 'created_at', 'start_date', 'end_date', 'name', 'days', 'policy', 'last_status', 'available', 'upcoming' ];
 		$orderby         = sanitize_key( (string) ( $request['orderby'] ?? 'created_at' ) );
 		$orderby         = \in_array( $orderby, $allowed_orderby, true ) ? $orderby : 'created_at';
 
@@ -556,7 +556,8 @@ class LeaveRequestsController extends RestController {
 		$row = (object) $row;
 
 		$user_id = $this->cast_int_or_null( $row->user_id ?? null );
-		$avatar  = $user_id ? ( ( new \WeDevs\ERP\HRM\Employee( $user_id ) )->get_avatar_url( 40 ) ?: null ) : null;
+		$employee = $user_id ? new \WeDevs\ERP\HRM\Employee( $user_id ) : null;
+		$avatar   = $employee ? ( $employee->get_avatar_url( 40 ) ?: null ) : null;
 		$id      = (int) ( $row->id ?? 0 );
 
 		// Approver / rejecter meta (F8) — latest row from the approval-status log,
@@ -568,6 +569,7 @@ class LeaveRequestsController extends RestController {
 			'user_id'      => $user_id,
 			'name'         => (string) ( $row->name ?? $row->display_name ?? '' ),
 			'avatar'       => $avatar,
+			'employee_id'  => $employee ? (string) $employee->employee_id : '',
 			'leave_id'     => $this->cast_int_or_null( $row->leave_id ?? null ),
 			'policy_name'  => (string) ( $row->policy_name ?? '' ),
 			'start_date'   => $this->ts_to_iso( $row->start_date ?? null ),

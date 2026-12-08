@@ -93,8 +93,10 @@ function LeaveRequestsInner(): JSX.Element {
 	const [ employmentType, setEmploymentType ] = useState( '' );
 	const [ startDate, setStartDate ] = useState( '' );
 	const [ endDate, setEndDate ] = useState( '' );
-	const [ orderby, setOrderby ] = useState( 'created_at' );
-	const [ order, setOrder ] = useState< 'asc' | 'desc' >( 'desc' );
+	// Default order is by leave date: leave still to come first (soonest first),
+	// then past leave. HR reads the list as "who is off next", not "who applied last".
+	const [ orderby, setOrderby ] = useState( 'upcoming' );
+	const [ order, setOrder ] = useState< 'asc' | 'desc' >( 'asc' );
 	const [ searchInput, setSearchInput ] = useState( '' );
 	const [ search, setSearch ] = useState( '' );
 	const [ showFilters, setShowFilters ] = useState( false );
@@ -187,7 +189,11 @@ function LeaveRequestsInner(): JSX.Element {
 
 	// Toggle sort: same column flips direction, a new column starts ascending.
 	function handleSort( column: string ): void {
-		if ( orderby === column ) {
+		if ( orderby === 'upcoming' && column === 'start_date' ) {
+			// The default order already reads as Duration ascending; a click flips it.
+			setOrderby( 'start_date' );
+			setOrder( 'desc' );
+		} else if ( orderby === column ) {
 			setOrder( ( prev ) => ( prev === 'asc' ? 'desc' : 'asc' ) );
 		} else {
 			setOrderby( column );
@@ -512,7 +518,7 @@ function LeaveRequestsInner(): JSX.Element {
 								onChange={ ( e ) =>
 									setSearchInput( e.target.value )
 								}
-								placeholder={ __( 'Search', 'erp' ) }
+								placeholder={ __( 'Search name or employee ID', 'erp' ) }
 								className="h-9 w-60 rounded-md border-border pl-9 text-sm"
 								aria-label={ __(
 									'Search leave requests by employee',
@@ -642,7 +648,7 @@ function LeaveRequestsInner(): JSX.Element {
 						selected={ selected }
 						allOnPageSelected={ allOnPageSelected }
 						statusFilter={ status }
-						orderby={ orderby }
+						orderby={ orderby === 'upcoming' ? 'start_date' : orderby }
 						order={ order }
 						onSort={ handleSort }
 						onToggleAll={ toggleAll }

@@ -120,6 +120,19 @@ class EmployeesController extends RestController {
 
 		register_rest_route(
 			$this->namespace,
+			'/' . $this->rest_base . '/export',
+			[
+				[
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => [ $this, 'export_items' ],
+					'permission_callback' => [ $this, 'permission_create_employee' ],
+					'args'                => $this->get_collection_params(),
+				],
+			]
+		);
+
+		register_rest_route(
+			$this->namespace,
 			'/' . $this->rest_base . '/counts',
 			[
 				[
@@ -1905,6 +1918,72 @@ class EmployeesController extends RestController {
 				continue;
 			}
 			$items[] = $this->prepare_item_for_response( $employee, $request );
+		}
+
+		$response = rest_ensure_response( $items );
+		return $this->paginate( $response, $request, $total, $per_page );
+	}
+
+	/**
+	 * GET /erp/v2/employees/export
+	 *
+	 * The employee list with every exportable field per row, for the CSV export
+	 * dialog. The list endpoint only carries the directory columns; this one
+	 * returns the full record (the same fields the edit form reads), with
+	 * department / designation / location / reporting-to resolved to names.
+	 * Takes the list's filters and paging. HR only (same gate as the Export
+	 * button), since rows include pay and personal details.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 *
+	 * @return WP_REST_Response
+	 */
+	public function export_items( $request ): WP_REST_Response {
+		$page     = max( 1, (int) ( $request['page'] ?? 1 ) );
+		$per_page = max( 1, min( 100, (int) ( $request['per_page'] ?? 20 ) ) );
+
+		$status = (string) ( $request['status'] ?? 'active' );
+		$status = $this->cast_enum( $status, $this->allowed_statuses() ) ?? 'active';
+
+		$args = [
+			'number'      => $per_page,
+			'offset'      => ( $page - 1 ) * $per_page,
+			'orderby'     => 'hiring_date',
+			'order'       => 'DESC',
+			'status'      => $status,
+			'department'  => $this->cast_int_or_null( $request['department_id'] ?? null ) ?? -1,
+			'designation' => $this->cast_int_or_null( $request['designation_id'] ?? null ) ?? -1,
+			'location'    => $this->cast_int_or_null( $request['location_id'] ?? null ) ?? -1,
+			'type'        => -1,
+			's'           => sanitize_text_field( (string) ( $request['search'] ?? '' ) ),
+		];
+
+		/** This filter is documented in get_items(). */
+		$args = (array) apply_filters( 'erp_hr_v2_employees_query_args', $args, $request );
+
+		$employees = (array) erp_hr_get_employees( $args );
+
+		$count_args          = $args;
+		$count_args['count'] = true;
+		$total               = (int) erp_hr_get_employees( $count_args );
+
+		$items = [];
+		foreach ( $employees as $employee ) {
+			if ( ! ( $employee instanceof Employee ) ) {
+				continue;
+			}
+
+			$row       = $this->get_edit_data( $employee );
+			$reporting = $this->embed_reporting_to( $this->cast_int_or_null( $employee->get_reporting_to() ) );
+
+			unset( $row['user_id'], $row['full_name'], $row['avatar_url'], $row['photo_id'], $row['termination'] );
+
+			$row['department']   = (string) $employee->get_department( 'view' );
+			$row['designation']  = (string) $employee->get_designation( 'view' );
+			$row['location']     = (string) $employee->get_location( 'view' );
+			$row['reporting_to'] = (string) ( $reporting['full_name'] ?? '' );
+
+			$items[] = $row;
 		}
 
 		$response = rest_ensure_response( $items );
