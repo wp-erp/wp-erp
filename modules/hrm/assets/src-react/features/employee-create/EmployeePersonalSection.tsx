@@ -50,6 +50,8 @@ export function EmployeePersonalSection( {
 				value={ form.blood_group ?? '' }
 				onChange={ set( 'blood_group' ) }
 				placeholder={ __( '- Select -', 'erp' ) }
+				required
+				error={ errors.blood_group }
 			/>
 			<TextField
 				id="spouse_name"

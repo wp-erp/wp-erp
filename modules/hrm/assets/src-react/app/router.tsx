@@ -122,6 +122,10 @@ const GenderProfilePage = lazy( () =>
 	import( '@/features/reports' ).then( ( m ) => ( { default: m.GenderProfilePage } ) )
 );
 
+const BloodGroupProfilePage = lazy( () =>
+	import( '@/features/reports' ).then( ( m ) => ( { default: m.BloodGroupProfilePage } ) )
+);
+
 const HeadcountReportPage = lazy( () =>
 	import( '@/features/reports' ).then( ( m ) => ( { default: m.HeadcountPage } ) )
 );
@@ -428,6 +432,18 @@ const baseRoutes: AppRoute[] = [
 		handle: {
 			id:        'reports-gender-profile',
 			title:     __( 'Gender Profile', 'erp' ),
+			group:     'reports',
+			showInNav: false,
+		},
+	},
+	{
+		id:           'reports-blood-group',
+		path:         '/reports/blood-group',
+		element:      BloodGroupProfilePage,
+		capabilities: [ 'erp_hr_manager' ],
+		handle: {
+			id:        'reports-blood-group',
+			title:     __( 'Blood Group Profile', 'erp' ),
 			group:     'reports',
 			showInNav: false,
 		},

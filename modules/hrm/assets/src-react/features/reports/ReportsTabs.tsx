@@ -5,7 +5,7 @@
  * current path so deep-linking a report works.
  */
 
-import { Award, BarChart3, CalendarClock, CalendarDays, DollarSign, Users } from 'lucide-react';
+import { Award, BarChart3, CalendarClock, CalendarDays, DollarSign, Droplets, Users } from 'lucide-react';
 import type { ComponentType, JSX, SVGProps } from 'react';
 import { NavLink } from 'react-router-dom';
 
@@ -22,6 +22,7 @@ interface ReportTab {
 const REPORT_TABS: readonly ReportTab[] = [
 	{ to: '/reports/age-profile', label: __( 'Age Profile', 'erp' ), icon: CalendarDays },
 	{ to: '/reports/gender-profile', label: __( 'Gender Profile', 'erp' ), icon: Users },
+	{ to: '/reports/blood-group', label: __( 'Blood Group Profile', 'erp' ), icon: Droplets },
 	{ to: '/reports/headcount', label: __( 'Head Count', 'erp' ), icon: BarChart3 },
 	{ to: '/reports/salary-history', label: __( 'Salary History', 'erp' ), icon: DollarSign },
 	{ to: '/reports/years-of-service', label: __( 'Years of Service', 'erp' ), icon: Award },

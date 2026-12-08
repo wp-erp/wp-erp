@@ -48,6 +48,28 @@ export interface GenderProfileResponse {
 	readonly by_department?: readonly GenderDepartmentRow[];
 }
 
+/** One blood group row (or the trailing Total row) in the blood-group report. */
+export interface BloodGroupRow {
+	readonly group:      string;
+	readonly label:      string;
+	readonly count:      number;
+	readonly percentage: string;
+}
+
+/** An active employee behind the blood-group report. */
+export interface BloodGroupEmployee {
+	readonly user_id:     number;
+	readonly employee_id: string;
+	readonly name:        string;
+	readonly department:  string;
+	readonly blood_group: string;
+}
+
+export interface BloodGroupProfileResponse {
+	readonly rows:      readonly BloodGroupRow[];
+	readonly employees: readonly BloodGroupEmployee[];
+}
+
 /** A single point in the headcount-by-month series. */
 export interface HeadcountPoint {
 	readonly month: string;
