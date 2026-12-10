@@ -5,12 +5,13 @@
  * Pure presentation — data is pre-bucketed by the page.
  */
 
-import { Avatar, AvatarFallback, AvatarImage } from '@wedevs/plugin-ui';
+import { Avatar, AvatarFallback, AvatarImage, Popover, PopoverContent, PopoverTrigger } from '@wedevs/plugin-ui';
 import { NavLink } from 'react-router-dom';
 import type { JSX } from 'react';
 
 import { makeInitials } from '@/shared/components/PersonCell';
 import { __ } from '@/shared/i18n';
+import { formatDisplayDate } from '@/shared/utils/date';
 
 import type { CalendarEvent } from './types';
 import { WEEKDAYS, ymd, type DayEvents } from './leave-calendar-format';
@@ -23,9 +24,9 @@ const WEEKEND_HATCH = {
 } as const;
 
 /**
- * A single leave chip — shows an initials avatar + the employee name and, when
- * the event carries a `user_id`, links through to that employee's profile.
- * (F23: event avatar + event→profile link.)
+ * A single leave chip — shows an initials avatar + the employee name. Clicking
+ * it opens a popover with the leave type, dates and the full reason; when the
+ * event carries a `user_id`, the name there links to that employee's profile.
  */
 export function LeaveChip( { ev }: { ev: CalendarEvent } ): JSX.Element {
 	// status 2 = pending (matches the v2 controller). Show a pending pill like the
@@ -34,51 +35,73 @@ export function LeaveChip( { ev }: { ev: CalendarEvent } ): JSX.Element {
 	const isPending = ev.status === 2;
 	const rawLabel  = ev.employee_name || ev.title;
 	const label     = isPending ? rawLabel.replace( /\s*\(\s*Pending\s*\)\s*/i, ' ' ).trim() : rawLabel;
-	const title     = [ ev.employee_name, ev.title, ev.reason ].filter( Boolean ).join( ' — ' );
+	const policy    = ( ev.title || '' ).replace( /\s*\(\s*Pending\s*\)\s*/i, ' ' ).trim();
+	const title     = [ ev.employee_name, policy ].filter( Boolean ).join( ' — ' );
+	const dates     = ev.start && ev.end && ev.end !== ev.start
+		? `${ formatDisplayDate( ev.start ) } – ${ formatDisplayDate( ev.end ) }`
+		: formatDisplayDate( ev.start );
 	// A pending request is yellow whatever its leave type, so it stands out
 	// from approved leave; approved leave keeps the leave type's tint.
 	const tint      = ev.color ? `${ ev.color }22` : 'var(--muted)';
 	const style     = { backgroundColor: isPending ? 'var(--warning-light)' : tint };
 
-	const inner = (
-		<>
-			<Avatar className="size-4 shrink-0">
-				{ ev.avatar_url ? <AvatarImage src={ ev.avatar_url } alt={ ev.employee_name || ev.title } /> : null }
-				<AvatarFallback className="bg-primary/15 text-[8px] font-semibold uppercase text-primary">
-					{ makeInitials( ev.employee_name || ev.title ) }
-				</AvatarFallback>
-			</Avatar>
-			<span className="min-w-0 truncate">{ label }</span>
-			{ isPending ? (
-				<span className="ml-auto shrink-0 rounded-full bg-warning px-1.5 py-px text-[9px] font-semibold uppercase leading-tight text-warning-foreground">
-					{ __( 'Pending', 'erp' ) }
-				</span>
-			) : null }
-		</>
-	);
-
-	if ( ev.user_id ) {
-		return (
-			<NavLink
-				to={ `/employees/${ ev.user_id }` }
-				viewTransition
-				className="flex items-center gap-1 truncate rounded px-1.5 py-0.5 text-[11px] text-foreground hover:underline"
-				style={ style }
-				title={ title }
-			>
-				{ inner }
-			</NavLink>
-		);
-	}
-
 	return (
-		<span
-			className="flex items-center gap-1 truncate rounded px-1.5 py-0.5 text-[11px] text-foreground"
-			style={ style }
-			title={ title }
-		>
-			{ inner }
-		</span>
+		<Popover>
+			<PopoverTrigger
+				render={
+					<button
+						type="button"
+						className="flex w-full cursor-pointer items-center gap-1 truncate rounded px-1.5 py-0.5 text-left text-[11px] text-foreground hover:underline"
+						style={ style }
+						title={ title }
+					>
+						<Avatar className="size-4 shrink-0">
+							{ ev.avatar_url ? <AvatarImage src={ ev.avatar_url } alt={ ev.employee_name || ev.title } /> : null }
+							<AvatarFallback className="bg-primary/15 text-[8px] font-semibold uppercase text-primary">
+								{ makeInitials( ev.employee_name || ev.title ) }
+							</AvatarFallback>
+						</Avatar>
+						<span className="min-w-0 truncate">{ label }</span>
+						{ isPending ? (
+							<span className="ml-auto shrink-0 rounded-full bg-warning px-1.5 py-px text-[9px] font-semibold uppercase leading-tight text-warning-foreground">
+								{ __( 'Pending', 'erp' ) }
+							</span>
+						) : null }
+					</button>
+				}
+			/>
+			<PopoverContent align="start" sideOffset={ 6 } className="w-80 max-w-[calc(100vw-32px)] rounded-xl border border-border bg-popover p-3 text-popover-foreground shadow-lg">
+				<div className="flex items-start justify-between gap-2">
+					{ ev.user_id && ev.employee_name ? (
+						<NavLink
+							to={ `/employees/${ ev.user_id }` }
+							viewTransition
+							className="min-w-0 break-words text-sm font-semibold text-foreground hover:underline"
+						>
+							{ ev.employee_name }
+						</NavLink>
+					) : (
+						<span className="min-w-0 break-words text-sm font-semibold text-foreground">
+							{ ev.employee_name || policy }
+						</span>
+					) }
+					{ isPending ? (
+						<span className="shrink-0 rounded-full bg-warning px-1.5 py-px text-[9px] font-semibold uppercase leading-tight text-warning-foreground">
+							{ __( 'Pending', 'erp' ) }
+						</span>
+					) : null }
+				</div>
+				<p className="m-0 mt-0.5 text-xs text-muted-foreground">
+					{ [ ev.employee_name ? policy : '', dates ].filter( Boolean ).join( ' · ' ) }
+				</p>
+				<p className="m-0 mb-1 mt-3 text-xs font-semibold text-foreground">
+					{ __( 'Reason', 'erp' ) }
+				</p>
+				<p className="m-0 max-h-64 overflow-y-auto whitespace-pre-wrap break-words text-sm text-foreground">
+					{ ev.reason || __( 'No reason given.', 'erp' ) }
+				</p>
+			</PopoverContent>
+		</Popover>
 	);
 }
 
