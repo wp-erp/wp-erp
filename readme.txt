@@ -3,9 +3,9 @@ Contributors: tareq1988, nizamuddinbabu, wedevs
 Donate Link: https://tareq.co/donate
 Tags: Accounting, crm, HR, recruitment, WooCommerce CRM
 Requires at least: 5.6
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.0.1
+Stable tag: 2.1.0
 License: GPLv2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -330,6 +330,20 @@ It may take longer to respond to more advanced or technical queries. We promise 
 Please report security bugs found in the source code of the WP ERP plugin through the [Patchstack Vulnerability Disclosure Program](https://patchstack.com/database/vdp/9e5fb52d-9e2d-4917-82cf-95032b4443ce). The Patchstack team will assist you with verification, CVE assignment, and notify the developers of this plugin.
 
 == Changelog ==
+= v2.1.0 → Dec 10, 2026
+--------------------------
+* [Added] An MCP server for the HR module, so AI assistants such as Claude, Claude Code and Cursor can work with HR data as a WordPress user. It is off by default. Turn it on from the HR profile menu → AI connection, where you create connection tokens or sign an app in, choose what each role may do, switch tools off, and read the activity log.
+* [Added] Reports → Blood Group Profile: active employees grouped by blood group, with a chart, a summary table and a filterable employee list.
+* [Added] The employee CSV export now offers every employee field, including date of birth, gender, address, pay rate and contact details.
+* [Added] Leave Requests shows the employee ID under each name, and the search box matches employee IDs too.
+* [Added] Clicking a leave reason on the Leave Requests table, or a leave chip on the Leave Calendar and the dashboard calendar, opens a popover with the full details.
+* [Improved] Leave Requests is ordered by leave date: upcoming leave first, soonest start on top, then past leave.
+* [Improved] Blood Group is now required on the employee form.
+* [Fixed] Security: a registered user whose CRM contact name held template code could run a script in an administrator's browser when the contact or company was opened. Researcher: AndrewN (via Patchstack)
+* [Fixed] Security: a CRM agent could change an existing contact, including the linked user's email address, by sending a record id to the contact create endpoints. Researcher: Wordfence PRISM (via Wordfence)
+* [Fixed] "+N more" on the dashboard Team Calendar did nothing. It now opens the day's full list.
+* [Fixed] A long leave reason on the profile Leave tab pushed the date and policy onto several lines and lost its line breaks.
+
 = v2.0.1 → Nov 23, 2026
 --------------------------
 * [Fixed] Security: a logged-out visitor could read leave requests, and approve or reject them, when a department had no lead. Researcher: Elaprendiz1927 (via Patchstack)
