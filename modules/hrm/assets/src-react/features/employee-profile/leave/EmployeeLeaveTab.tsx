@@ -253,9 +253,9 @@ export function EmployeeLeaveTab( { userId, targetCaps = {} }: { readonly userId
 							<tbody>
 								{ data.requests.map( ( row ) => (
 									<tr key={ row.id } className="h-18 border-b border-border bg-card last:border-b-0 hover:bg-muted/40">
-										<td className="px-4 align-middle text-sm text-foreground">{ dateRange( row.start_date, row.end_date ) }</td>
-										<td className="px-2 align-middle text-sm text-foreground">{ row.policy || '—' }</td>
-										<td className="px-2 align-middle text-sm text-muted-foreground">{ row.reason || '—' }</td>
+										<td className="whitespace-nowrap px-4 align-middle text-sm text-foreground">{ dateRange( row.start_date, row.end_date ) }</td>
+										<td className="whitespace-nowrap px-2 align-middle text-sm text-foreground">{ row.policy || '—' }</td>
+										<td className="whitespace-pre-line px-2 py-3 align-middle text-sm text-muted-foreground [overflow-wrap:anywhere]">{ row.reason || '—' }</td>
 										<td className="px-2 align-middle text-sm text-foreground">
 											{ row.duration || sprintf(
 												/* translators: %s: number of days */
