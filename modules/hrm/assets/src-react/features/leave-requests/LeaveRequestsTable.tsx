@@ -11,6 +11,9 @@
 
 import {
 	Checkbox,
+	Popover,
+	PopoverContent,
+	PopoverTrigger,
 } from '@wedevs/plugin-ui';
 import {
 	Check,
@@ -295,12 +298,26 @@ export function LeaveRequestsTable( {
 							</td>
 							<td className="min-w-40 max-w-48 px-2 align-middle text-sm text-muted-foreground">
 								{ req.reason ? (
-									<span
-										className="block truncate"
-										title={ req.reason }
-									>
-										{ req.reason }
-									</span>
+									<Popover>
+										<PopoverTrigger
+											render={
+												<button
+													type="button"
+													className="block w-full cursor-pointer truncate rounded text-left hover:text-foreground"
+												>
+													{ req.reason }
+												</button>
+											}
+										/>
+										<PopoverContent align="start" sideOffset={ 6 } className="w-80 max-w-[calc(100vw-32px)] rounded-xl border border-border bg-popover p-3 text-popover-foreground shadow-lg">
+											<p className="m-0 mb-1 text-xs font-semibold text-foreground">
+												{ __( 'Reason', 'erp' ) }
+											</p>
+											<p className="m-0 max-h-64 overflow-y-auto whitespace-pre-wrap break-words text-sm text-foreground">
+												{ req.reason }
+											</p>
+										</PopoverContent>
+									</Popover>
 								) : (
 									<span className="text-muted-foreground">
 										—
