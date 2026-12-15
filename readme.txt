@@ -341,6 +341,8 @@ Please report security bugs found in the source code of the WP ERP plugin throug
 * [Improved] Blood Group is now required on the employee form.
 * [Fixed] Security: a registered user whose CRM contact name held template code could run a script in an administrator's browser when the contact or company was opened. Researcher: AndrewN (via Patchstack)
 * [Fixed] Security: a CRM agent could change an existing contact, including the linked user's email address, by sending a record id to the contact create endpoints. Researcher: Wordfence PRISM (via Wordfence)
+* [Fixed] Security: a CRM agent could read, add and delete activities (notes, emails, meetings, tasks) on contacts owned by other agents through the REST API. Researcher: MoFW (via Patchstack)
+* [Fixed] Security: the today's and upcoming schedules REST endpoints returned the site administrator's schedules to any CRM user. They now return the user's own.
 * [Fixed] "+N more" on the dashboard Team Calendar did nothing. It now opens the day's full list.
 * [Fixed] A long leave reason on the profile Leave tab pushed the date and policy onto several lines and lost its line breaks.
 
