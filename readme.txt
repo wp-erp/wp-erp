@@ -330,7 +330,7 @@ It may take longer to respond to more advanced or technical queries. We promise 
 Please report security bugs found in the source code of the WP ERP plugin through the [Patchstack Vulnerability Disclosure Program](https://patchstack.com/database/vdp/9e5fb52d-9e2d-4917-82cf-95032b4443ce). The Patchstack team will assist you with verification, CVE assignment, and notify the developers of this plugin.
 
 == Changelog ==
-= v2.1.0 → Dec 10, 2026
+= v2.1.0 → Dec 15, 2026
 --------------------------
 * [Added] An MCP server for the HR module, so AI assistants such as Claude, Claude Code and Cursor can work with HR data as a WordPress user. It is off by default. Turn it on from the HR profile menu → AI connection, where you create connection tokens or sign an app in, choose what each role may do, switch tools off, and read the activity log.
 * [Added] Reports → Blood Group Profile: active employees grouped by blood group, with a chart, a summary table and a filterable employee list.
@@ -341,6 +341,8 @@ Please report security bugs found in the source code of the WP ERP plugin throug
 * [Improved] Blood Group is now required on the employee form.
 * [Fixed] Security: a registered user whose CRM contact name held template code could run a script in an administrator's browser when the contact or company was opened. Researcher: AndrewN (via Patchstack)
 * [Fixed] Security: a CRM agent could change an existing contact, including the linked user's email address, by sending a record id to the contact create endpoints. Researcher: Wordfence PRISM (via Wordfence)
+* [Fixed] Security: a CRM agent could read, add and delete activities (notes, emails, meetings, tasks) on contacts owned by other agents through the REST API. Researcher: MoFW (via Patchstack)
+* [Fixed] Security: the today's and upcoming schedules REST endpoints returned the site administrator's schedules to any CRM user. They now return the user's own.
 * [Fixed] "+N more" on the dashboard Team Calendar did nothing. It now opens the day's full list.
 * [Fixed] A long leave reason on the profile Leave tab pushed the date and policy onto several lines and lost its line breaks.
 
