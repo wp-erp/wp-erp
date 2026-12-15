@@ -50,6 +50,7 @@ class ActivitiesController extends REST_Controller {
                 'callback'            => [ $this, 'get_activities' ],
                 'args'                => $this->get_collection_params(),
                 'permission_callback' => function ( $request ) {
+                    // Agents are scoped to their own contacts inside erp_crm_get_feed_activity()
                     return current_user_can( 'erp_crm_manage_activites' );
                 },
             ],
@@ -57,9 +58,7 @@ class ActivitiesController extends REST_Controller {
                 'methods'             => WP_REST_Server::CREATABLE,
                 'callback'            => [ $this, 'create_activity' ],
                 'args'                => $this->get_endpoint_args_for_item_schema( WP_REST_Server::CREATABLE ),
-                'permission_callback' => function ( $request ) {
-                    return current_user_can( 'erp_crm_manage_activites' );
-                },
+                'permission_callback' => [ $this, 'create_activity_permissions_check' ],
             ],
             'schema' => [ $this, 'get_public_item_schema' ],
         ] );
@@ -71,27 +70,122 @@ class ActivitiesController extends REST_Controller {
                 'args'                => [
                     'context' => $this->get_context_param( [ 'default' => 'view' ] ),
                 ],
-                'permission_callback' => function ( $request ) {
-                    return current_user_can( 'erp_crm_manage_activites' );
-                },
+                'permission_callback' => [ $this, 'get_activity_permissions_check' ],
             ],
             [
                 'methods'             => WP_REST_Server::EDITABLE,
                 'callback'            => [ $this, 'update_activity' ],
                 'args'                => $this->get_endpoint_args_for_item_schema( WP_REST_Server::EDITABLE ),
-                'permission_callback' => function ( $request ) {
-                    return current_user_can( 'erp_crm_manage_activites' );
-                },
+                'permission_callback' => [ $this, 'update_activity_permissions_check' ],
             ],
             [
                 'methods'             => WP_REST_Server::DELETABLE,
                 'callback'            => [ $this, 'delete_activity' ],
-                'permission_callback' => function ( $request ) {
-                    return current_user_can( 'erp_crm_manage_activites' );
-                },
+                'permission_callback' => [ $this, 'delete_activity_permissions_check' ],
             ],
             'schema' => [ $this, 'get_public_item_schema' ],
         ] );
+    }
+
+    /**
+     * Check if the current user may create an activity for the given contact.
+     *
+     * `erp_crm_edit_contact` is mapped to an ownership check for CRM agents.
+     *
+     * @param WP_REST_Request $request
+     *
+     * @return bool|WP_Error
+     */
+    public function create_activity_permissions_check( $request ) {
+        if ( ! current_user_can( 'erp_crm_manage_activites' ) ) {
+            return false;
+        }
+
+        $contact_id = isset( $request['contact_id'] ) ? absint( $request['contact_id'] ) : 0;
+
+        if ( ! $contact_id ) {
+            return new WP_Error( 'rest_invalid_contact', __( 'Invalid contact id.', 'erp' ), [ 'status' => 400 ] );
+        }
+
+        return current_user_can( 'erp_crm_edit_contact', $contact_id );
+    }
+
+    /**
+     * Check if the current user may read an activity.
+     *
+     * @param WP_REST_Request $request
+     *
+     * @return bool|WP_Error
+     */
+    public function get_activity_permissions_check( $request ) {
+        if ( ! current_user_can( 'erp_crm_manage_activites' ) ) {
+            return false;
+        }
+
+        $activity = $this->get_activity_record( $request['id'] );
+
+        if ( is_wp_error( $activity ) ) {
+            return $activity;
+        }
+
+        return current_user_can( 'erp_crm_edit_contact', (int) $activity->user_id );
+    }
+
+    /**
+     * Check if the current user may update an activity.
+     *
+     * @param WP_REST_Request $request
+     *
+     * @return bool|WP_Error
+     */
+    public function update_activity_permissions_check( $request ) {
+        return $this->delete_activity_permissions_check( $request );
+    }
+
+    /**
+     * Check if the current user may delete an activity.
+     *
+     * A CRM agent may only delete their own activity on their own contact,
+     * same as the `erp_crm_delete_customer_activity` AJAX action.
+     *
+     * @param WP_REST_Request $request
+     *
+     * @return bool|WP_Error
+     */
+    public function delete_activity_permissions_check( $request ) {
+        if ( ! current_user_can( 'erp_crm_manage_activites' ) ) {
+            return false;
+        }
+
+        $activity = $this->get_activity_record( $request['id'] );
+
+        if ( is_wp_error( $activity ) ) {
+            return $activity;
+        }
+
+        if ( current_user_can( erp_crm_get_manager_role() ) ) {
+            return true;
+        }
+
+        return current_user_can( 'erp_crm_edit_contact', (int) $activity->user_id )
+            && (int) $activity->created_by === get_current_user_id();
+    }
+
+    /**
+     * Load an activity row by id.
+     *
+     * @param int $activity_id
+     *
+     * @return \WeDevs\ERP\CRM\Models\Activity|WP_Error
+     */
+    protected function get_activity_record( $activity_id ) {
+        $activity = \WeDevs\ERP\CRM\Models\Activity::find( absint( $activity_id ) );
+
+        if ( ! $activity ) {
+            return new WP_Error( 'rest_activity_invalid_id', __( 'Invalid activity id.', 'erp' ), [ 'status' => 404 ] );
+        }
+
+        return $activity;
     }
 
     /**
