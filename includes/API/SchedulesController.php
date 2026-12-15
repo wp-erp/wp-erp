@@ -104,7 +104,7 @@ class SchedulesController extends REST_Controller {
      * @return WP_Error|WP_REST_Response
      */
     public function get_todays_schedules( $request ) {
-        $items       = erp_crm_get_todays_schedules_activity( 1 );
+        $items       = erp_crm_get_todays_schedules_activity( get_current_user_id() );
         $items       = erp_array_to_object( $items );
         $total_items = null;
 
@@ -131,7 +131,7 @@ class SchedulesController extends REST_Controller {
      * @return WP_Error|WP_REST_Response
      */
     public function get_upcoming_schedules( $request ) {
-        $items = erp_crm_get_next_seven_day_schedules_activities( 1 );
+        $items = erp_crm_get_next_seven_day_schedules_activities( get_current_user_id() );
 
         $items       = erp_array_to_object( $items );
         $total_items = null;
