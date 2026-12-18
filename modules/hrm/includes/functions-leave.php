@@ -3507,7 +3507,12 @@ function erp_hr_hide_leave_documents_in_admin( $query ) {
 /**
  * A single leave document through `/wp/v2/media/{id}` is a 404 for anyone who is not HR.
  *
+ * The check looks at the handler WordPress matched, not at the route string, so
+ * case variants such as `/WP/V2/media/{id}` (REST routes match case-insensitively)
+ * and any other route served by the attachments controller are covered too.
+ *
  * @since 1.18.0
+ * @since 2.1.1 Match on the attachments controller instead of the route string.
  *
  * @param mixed           $response Response so far.
  * @param array           $handler  Route handler.
@@ -3516,11 +3521,24 @@ function erp_hr_hide_leave_documents_in_admin( $query ) {
  * @return mixed
  */
 function erp_hr_hide_leave_document_rest_item( $response, $handler, $request ) {
-    if ( is_wp_error( $response ) || ! preg_match( '#^/wp/v2/media/(\d+)#', (string) $request->get_route(), $match ) ) {
+    if ( is_wp_error( $response ) || ! $request instanceof WP_REST_Request ) {
         return $response;
     }
 
-    if ( erp_hr_should_hide_leave_documents() && in_array( (int) $match[1], erp_hr_leave_document_ids(), true ) ) {
+    $callback = isset( $handler['callback'] ) ? $handler['callback'] : null;
+
+    if ( ! is_array( $callback ) || ! isset( $callback[0] ) || ! $callback[0] instanceof WP_REST_Attachments_Controller ) {
+        return $response;
+    }
+
+    $url_params    = $request->get_url_params();
+    $attachment_id = isset( $url_params['id'] ) ? absint( $url_params['id'] ) : 0;
+
+    if ( ! $attachment_id ) {
+        return $response;
+    }
+
+    if ( erp_hr_should_hide_leave_documents() && in_array( $attachment_id, erp_hr_leave_document_ids(), true ) ) {
         return new WP_Error( 'rest_post_invalid_id', __( 'Invalid post ID.', 'erp' ), array( 'status' => 404 ) );
     }
 
