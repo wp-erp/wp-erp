@@ -114,7 +114,8 @@ class Ajax {
             $this->send_error( __( 'The file is not a valid CSV file! Please provide a valid one.', 'erp' ) );
         }
 
-        $fields = ! empty( $_POST['fields'] ) ? array_map( 'sanitize_text_field', wp_unslash( $_POST['fields'] ) ) : [];
+        $fields = ! empty( $_POST['fields'] ) && is_array( $_POST['fields'] ) ? array_map( 'sanitize_text_field', wp_unslash( $_POST['fields'] ) ) : [];
+        $fields = $this->importable_fields( $fields, $type );
 
         $csv = new \ParseCsv\Csv();
         $csv->auto( $file_tmpname );
@@ -141,6 +142,28 @@ class Ajax {
         }
 
         $this->send_success( sprintf( __( '%d items have been imported successfully', 'erp' ), $count ) );
+    }
+
+    /**
+     * Keep only the column mappings an import of this type may set.
+     *
+     * The mapping keys come from the request, so anything outside the type's
+     * known columns (`id`, `user_id`, `contact_owner`, `hash`...) is dropped
+     * before a row reaches erp_insert_people() or erp_hr_employee_create().
+     *
+     * @since 2.1.1
+     *
+     * @param array  $fields Column mapping, field key => CSV column index.
+     * @param string $type   Import type.
+     *
+     * @return array
+     */
+    private function importable_fields( $fields, $type ) {
+        $all_fields = erp_get_import_export_fields();
+        $allowed    = isset( $all_fields[ $type ]['fields'] ) ? (array) $all_fields[ $type ]['fields'] : [];
+        $allowed    = array_diff( $allowed, [ 'id', 'user_id', 'contact_owner', 'created_by', 'hash', 'type', 'life_stage', 'work', 'personal' ] );
+
+        return array_intersect_key( (array) $fields, array_flip( $allowed ) );
     }
 
     /**

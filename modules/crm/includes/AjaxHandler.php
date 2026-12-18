@@ -316,7 +316,6 @@ class AjaxHandler {
 			$this->send_error( __( 'Error: Nonce verification failed', 'erp' ) );
 		}
 
-		$current_user_id                         = get_current_user_id();
 		$posted                                  = map_deep( wp_unslash( $_POST ), 'sanitize_text_field' );
 		$posted['contact']['meta']['life_stage'] = isset( $_POST['contact']['meta']['life_stage'] ) ? sanitize_title_with_dashes( wp_unslash( $_POST['contact']['meta']['life_stage'] ) ) : '';
 		$posted['contact']['main']['company']    = stripslashes( ! empty( $posted['contact']['main']['company'] ) ? $posted['contact']['main']['company'] : '' ); // To remove Apostrophe slash
@@ -332,7 +331,8 @@ class AjaxHandler {
 			$this->send_error( __( 'You don\'t have any permission to add new contact', 'erp' ) );
 		}
 
-		if ( $data['id'] && ! current_user_can( 'erp_crm_edit_contact', $data['id'] ) && $current_user_id !== $data['contact_owner'] ) {
+		// Ownership is decided by erp_crm_edit_contact, never by a request-supplied contact_owner.
+		if ( $data['id'] && ! current_user_can( 'erp_crm_edit_contact', $data['id'] ) ) {
 			$this->send_error( __( 'You don\'t have any permission to edit this contact', 'erp' ) );
 		}
 
