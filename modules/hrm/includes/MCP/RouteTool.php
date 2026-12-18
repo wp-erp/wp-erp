@@ -244,6 +244,12 @@ class RouteTool extends Tool {
 			return new WP_Error( 'erp_hr_mcp_unavailable', __( 'This tool is not available on this site.', 'erp' ) );
 		}
 
+		// Only pass on what the tool advertises. Omitted arguments (and any
+		// the schema never declared) must not reach the route, or a
+		// self-service tool could be steered with a hidden filter such as
+		// user_id.
+		$arguments = $this->allowed_arguments( $arguments );
+
 		// Bound values win over anything the caller sent, so a self-service
 		// tool cannot be pointed at somebody else by naming their id.
 		foreach ( (array) $this->definition['bind'] as $name => $value ) {
@@ -315,6 +321,23 @@ class RouteTool extends Tool {
 		}
 
 		return wp_strip_all_tags( $message );
+	}
+
+	/**
+	 * Drop the arguments the tool does not advertise.
+	 *
+	 * The input schema leaves out bound and omitted arguments, so keeping only
+	 * its properties drops those along with anything the route never declared.
+	 * Bound values are set again by the caller afterwards.
+	 *
+	 * @param array $arguments Arguments from the MCP client.
+	 *
+	 * @return array
+	 */
+	private function allowed_arguments( array $arguments ): array {
+		$properties = (array) ( $this->get_input_schema()['properties'] ?? [] );
+
+		return array_intersect_key( $arguments, $properties );
 	}
 
 	/**
