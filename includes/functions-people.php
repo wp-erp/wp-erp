@@ -503,6 +503,45 @@ function erp_is_protected_user_meta_key( $key ) {
 }
 
 /**
+ * Whether the current user may write people data onto a WordPress account.
+ *
+ * Linking a contact, customer, vendor or employee to a WordPress user makes
+ * erp_insert_people() copy the email, URL and profile fields onto that account.
+ * Only the account owner, or someone who may manage the account, can do that.
+ *
+ * @since 2.1.1
+ *
+ * @param int $user_id WordPress user ID.
+ *
+ * @return bool
+ */
+function erp_people_can_write_wp_user( $user_id ) {
+    $user_id = (int) $user_id;
+
+    if ( ! $user_id ) {
+        return false;
+    }
+
+    if ( get_current_user_id() === $user_id ) {
+        $can = true;
+    } elseif ( function_exists( 'erp_hr_can_manage_wp_account' ) ) {
+        $can = erp_hr_can_manage_wp_account( $user_id );
+    } else {
+        $can = current_user_can( 'edit_user', $user_id );
+    }
+
+    /**
+     * Filters whether the current user may write people data onto a WordPress account.
+     *
+     * @since 2.1.1
+     *
+     * @param bool $can     Whether the write is allowed.
+     * @param int  $user_id WordPress user ID.
+     */
+    return (bool) apply_filters( 'erp_people_can_write_wp_user', $can, $user_id );
+}
+
+/**
  * Insert a new people
  *
  * @since 1.0.0
@@ -674,11 +713,23 @@ function erp_insert_people( $args = [], $return_object = false ) {
         return $errors;
     }
 
+    $user = false;
+
+    // A caller-chosen user_id only counts when it is the record's own link or
+    // an account the caller may manage; otherwise any account could be targeted.
     if ( $args['user_id'] ) {
-        $user = \get_user_by( 'id', $args['user_id'] );
-    } else {
+        $requested_user = \get_user_by( 'id', $args['user_id'] );
+
+        if ( $requested_user && ( (int) $requested_user->ID === (int) $existing_people->user_id || erp_people_can_write_wp_user( $requested_user->ID ) ) ) {
+            $user = $requested_user;
+        }
+    }
+
+    if ( ! $user && ! empty( $args['email'] ) ) {
         $user = \get_user_by( 'email', $args['email'] );
     }
+
+    $args['user_id'] = $user ? (int) $user->ID : $existing_people->user_id;
 
     if ( ! $existing_people->id ) {
         if ( ! $user ) {
@@ -728,7 +779,9 @@ function erp_insert_people( $args = [], $return_object = false ) {
         $people = $existing_people;
     }
 
-    if ( isset( $user->ID ) && $user->ID ) {
+    // Write to the linked WordPress account only when the caller may manage it,
+    // so people data can never change another user's email or profile.
+    if ( isset( $user->ID ) && $user->ID && erp_people_can_write_wp_user( $user->ID ) ) {
         // Set data for updating record
         $user_id = wp_update_user( [
             'ID'         => $user->ID,
