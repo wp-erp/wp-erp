@@ -29,8 +29,9 @@ $life_stages      = erp_crm_get_life_stages_dropdown_raw();
                 </span>
 
                 <?php if ( ! $customer->user_id && erp_crm_current_user_can_make_wp_user() ) : ?>
+                    <?php // The address itself must stay out of the Vue expression: the popup only needs to know whether there is one. ?>
                     <span class="make-wp-user">
-                        <a href="#" @click.prevent="makeWPUser( 'contact', '<?php echo esc_attr( $customer->id ); ?>', '<?php esc_attr_e( 'Make WP User', 'erp' ); ?>', '<?php echo esc_attr( $customer->email ); ?>' )" data-single_view="1" title="<?php esc_attr_e( 'Make this contact as a WP User', 'erp' ); ?>" class="add-new-h2"><?php esc_html_e( 'Make WP User', 'erp' ); ?></a>
+                        <a href="#" @click.prevent="makeWPUser( 'contact', '<?php echo esc_attr( $customer->id ); ?>', '<?php esc_attr_e( 'Make WP User', 'erp' ); ?>', '<?php echo $customer->email ? '1' : ''; ?>' )" data-single_view="1" title="<?php esc_attr_e( 'Make this contact as a WP User', 'erp' ); ?>" class="add-new-h2"><?php esc_html_e( 'Make WP User', 'erp' ); ?></a>
                     </span>
                 <?php endif; ?>
             <?php endif; ?>
