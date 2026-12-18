@@ -130,8 +130,11 @@ class Catalog {
 				'GET',
 				'/erp/v2/leave-calendar',
 				[
-					'bind' => [ 'scope' => 'me' ],
-					'omit' => [ 'user_id', 'department_id', 'designation_id' ],
+					'bind' => [
+						'scope'   => 'me',
+						'user_id' => '@me',
+					],
+					'omit' => [ 'department_id', 'designation_id' ],
 				]
 			),
 		];
