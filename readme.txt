@@ -5,7 +5,7 @@ Tags: Accounting, crm, HR, recruitment, WooCommerce CRM
 Requires at least: 5.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.1.0
+Stable tag: 2.1.1
 License: GPLv2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -330,6 +330,14 @@ It may take longer to respond to more advanced or technical queries. We promise 
 Please report security bugs found in the source code of the WP ERP plugin through the [Patchstack Vulnerability Disclosure Program](https://patchstack.com/database/vdp/9e5fb52d-9e2d-4917-82cf-95032b4443ce). The Patchstack team will assist you with verification, CVE assignment, and notify the developers of this plugin.
 
 == Changelog ==
+= v2.1.1 → Dec 18, 2026
+--------------------------
+* [Fixed] Security: a CRM agent could change another user's email address, including an administrator's, by mapping extra columns in the contact CSV import. Imports now accept only the listed columns, and contact data is written to a linked WordPress account only by its owner or by someone who may manage that account. Researcher: staydreamer7 (via Patchstack)
+* [Fixed] Security: leave documents could be read by logged-out visitors through a differently cased media REST route. Researcher: ytaero (via Patchstack)
+* [Fixed] Security: published HR announcements appeared in the front-end search and its RSS feed. Researcher: AndrewN (via Patchstack)
+* [Fixed] Security: template code in a contact's email address, for example from a contact form submission, could run a script in the browser of the user opening that contact or company. Researcher: Mohamed Amgad Khater (via Wordfence)
+* [Fixed] Security: with the HR MCP server on, a leave manager limited to self-service tools could read another employee's leave and its reason through the "my leave calendar" tool. MCP tools now accept only the arguments they list. Researcher: Devin McLaughlin
+
 = v2.1.0 → Dec 15, 2026
 --------------------------
 * [Added] An MCP server for the HR module, so AI assistants such as Claude, Claude Code and Cursor can work with HR data as a WordPress user. It is off by default. Turn it on from the HR profile menu → AI connection, where you create connection tokens or sign an app in, choose what each role may do, switch tools off, and read the activity log.
