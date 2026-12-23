@@ -165,7 +165,7 @@ class Log {
             'component'     => 'CRM',
             'sub_component' => ucfirst( $data['type'] ),
             'changetype'    => 'delete',
-            'message'       => sprintf( __( '<strong>%1$s</strong> %2$s has been restored from trash', 'erp' ), $customer->get_full_name(), $data['type'] ),
+            'message'       => sprintf( __( '<strong>%1$s</strong> %2$s has been restored from trash', 'erp' ), esc_html( html_entity_decode( $customer->get_full_name() ) ), $data['type'] ),
             'created_by'    => get_current_user_id(),
         ] );
     }
@@ -212,7 +212,7 @@ class Log {
                 __( 'A <strong>%1$s</strong> %2$s has been created for <strong>%3$s</strong> %4$s', 'erp' ),
                 $this->key_to_title( $data['type'] ),
                 $title,
-                $contact->get_full_name(),
+                esc_html( html_entity_decode( $contact->get_full_name() ) ),
                 $invited_users
             ),
             'created_by'    => $data['created_by'],
@@ -279,7 +279,7 @@ class Log {
             'component'     => 'CRM',
             'sub_component' => 'Contact Group',
             'changetype'    => 'add',
-            'message'       => sprintf( __( '<strong>%1$s</strong> has been subscribed to <strong>%2$s</strong> contact group', 'erp' ), $customer->get_full_name(), $group['name'] ),
+            'message'       => sprintf( __( '<strong>%1$s</strong> has been subscribed to <strong>%2$s</strong> contact group', 'erp' ), esc_html( html_entity_decode( $customer->get_full_name() ) ), $group['name'] ),
             'created_by'    => get_current_user_id(),
         ] );
     }
@@ -312,7 +312,7 @@ class Log {
             'component'     => 'CRM',
             'sub_component' => $sub_component,
             'changetype'    => 'add',
-            'message'       => sprintf( __( '<strong>%1$s</strong> %2$s has been assigned to <strong>%3$s</strong> %4$s', 'erp' ), $assigned->get_full_name(), $assigned_type, $assigned_to->get_full_name(), $assigned_to_type ),
+            'message'       => sprintf( __( '<strong>%1$s</strong> %2$s has been assigned to <strong>%3$s</strong> %4$s', 'erp' ), esc_html( html_entity_decode( $assigned->get_full_name() ) ), $assigned_type, esc_html( html_entity_decode( $assigned_to->get_full_name() ) ), $assigned_to_type ),
             'created_by'    => get_current_user_id(),
         ] );
     }

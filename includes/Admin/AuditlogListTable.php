@@ -135,6 +135,29 @@ class AuditlogListTable extends \WP_List_Table {
     }
 
     /**
+     * Decode a stored log message and keep only the markup log messages use.
+     *
+     * Names and titles inside a message come from users, so a stored
+     * `&lt;img ...&gt;` must not turn into a real tag.
+     *
+     * @param string $message
+     *
+     * @return string
+     */
+    protected function clean_message( $message ) {
+        return wp_kses(
+            htmlspecialchars_decode( (string) $message ),
+            [
+                'strong' => [],
+                'b'      => [],
+                'em'     => [],
+                'span'   => [ 'data-*' => true ],
+                'a'      => [ 'href' => true, 'target' => true ],
+            ]
+        );
+    }
+
+    /**
      * Default column values if no callback found
      *
      * @param object $item
@@ -153,13 +176,13 @@ class AuditlogListTable extends \WP_List_Table {
             case 'message':
                 if ( $audit_log->changetype == 'edit' ) {
                     if ( !empty( $audit_log->old_value ) && !empty( $audit_log->new_value ) ) {
-                        return sprintf( __( '%s. <a href="#" class="erp-audit-log-view-changes erp-tips" data-id="%d" title="%s"> (view changes)</a>', 'erp' ), htmlspecialchars_decode( $audit_log->message ), $audit_log->id, __( 'View what elements are changes', 'erp' ) );
+                        return sprintf( __( '%s. <a href="#" class="erp-audit-log-view-changes erp-tips" data-id="%d" title="%s"> (view changes)</a>', 'erp' ), $this->clean_message( $audit_log->message ), $audit_log->id, __( 'View what elements are changes', 'erp' ) );
                     } else {
-                        return htmlspecialchars_decode( $audit_log->message );
+                        return $this->clean_message( $audit_log->message );
                     }
                 }
 
-                return htmlspecialchars_decode( $audit_log->message );
+                return $this->clean_message( $audit_log->message );
 
             case 'created_by':
                 return $audit_log->display_name;
