@@ -32,6 +32,13 @@ class AuthShield {
 	const PRIORITY = 999;
 
 	/**
+	 * Errors already set aside for the MCP request being served.
+	 *
+	 * @var WP_Error[]
+	 */
+	private $set_aside = [];
+
+	/**
 	 * Hook in.
 	 *
 	 * @return void
@@ -55,7 +62,13 @@ class AuthShield {
 
 		$route = isset( $GLOBALS['wp']->query_vars['rest_route'] ) ? (string) $GLOBALS['wp']->query_vars['rest_route'] : '';
 
-		return $this->is_ours( $route, $this->header_from_server() ) ? null : $result;
+		if ( ! $this->is_ours( $route, $this->header_from_server() ) ) {
+			return $result;
+		}
+
+		$this->set_aside[] = $result;
+
+		return null;
 	}
 
 	/**
@@ -72,7 +85,42 @@ class AuthShield {
 			return $result;
 		}
 
-		return $this->is_ours( (string) $request->get_route(), (string) $request->get_header( 'authorization' ) ) ? null : $result;
+		if ( $this->is_ours( (string) $request->get_route(), (string) $request->get_header( 'authorization' ) ) ) {
+			$this->set_aside[] = $result;
+
+			return null;
+		}
+
+		/*
+		 * A tool call is answered by dispatching the REST route behind it, and
+		 * the plugin that rejected our token answers that inner request with
+		 * the very same verdict, because it reached it from the Authorization
+		 * header of the outer one. It is the same error, so it is set aside
+		 * again. Anything the inner route raises on its own account differs
+		 * from what was recorded and is left alone.
+		 */
+		return $this->was_set_aside( $result ) ? null : $result;
+	}
+
+	/**
+	 * Whether an error repeats one already set aside for this MCP request.
+	 *
+	 * @param WP_Error $error The error raised against an inner request.
+	 *
+	 * @return bool
+	 */
+	private function was_set_aside( WP_Error $error ): bool {
+		foreach ( $this->set_aside as $known ) {
+			if ( $known === $error ) {
+				return true;
+			}
+
+			if ( $known->get_error_code() === $error->get_error_code() && $known->get_error_message() === $error->get_error_message() ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
