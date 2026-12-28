@@ -5,7 +5,7 @@ Tags: Accounting, crm, HR, recruitment, WooCommerce CRM
 Requires at least: 5.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.1.1
+Stable tag: 2.1.2
 License: GPLv2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -330,6 +330,11 @@ It may take longer to respond to more advanced or technical queries. We promise 
 Please report security bugs found in the source code of the WP ERP plugin through the [Patchstack Vulnerability Disclosure Program](https://patchstack.com/database/vdp/9e5fb52d-9e2d-4917-82cf-95032b4443ce). The Patchstack team will assist you with verification, CVE assignment, and notify the developers of this plugin.
 
 == Changelog ==
+= v2.1.2 → Dec 28, 2026
+--------------------------
+* [Fixed] Security: a logged-in user linked to a CRM contact could put encoded markup in their display name, and it ran as a script in the browser of an administrator opening Tools → Audit Log. Audit Log messages are now filtered before they are shown, and contact names are escaped where CRM log messages are built. Researcher: Yukou Tashiro (via Patchstack)
+* [Fixed] HR MCP server: every tool call failed with "Wrong number of segments" when a JWT authentication plugin was active on the site.
+
 = v2.1.1 → Dec 18, 2026
 --------------------------
 * [Fixed] Security: a CRM agent could change another user's email address, including an administrator's, by mapping extra columns in the contact CSV import. Imports now accept only the listed columns, and contact data is written to a linked WordPress account only by its owner or by someone who may manage that account. Researcher: staydreamer7 (via Patchstack)
