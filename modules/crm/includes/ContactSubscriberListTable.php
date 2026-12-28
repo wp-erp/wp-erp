@@ -194,7 +194,7 @@ class ContactSubscriberListTable extends \WP_List_Table {
         $delete_url = add_query_arg( [ 'page'=>'erp-crm', 'section'=> 'contact-groups', 'action' => 'delete', 'group_id' => intval( $group_id ), 'id' => $subscriber_contact->user_id ], admin_url( 'admin.php' ) );
 
         if ( current_user_can( 'erp_crm_delete_contact', $contact->id ) ) {
-            $actions['edit']   = sprintf( '<a href="%s" data-id="%d" data-name="%s" title="%s">%s</a>', $edit_url, $subscriber_contact->user_id, $contact->get_full_name(), esc_html__( 'Edit this item', 'erp' ), esc_html__( 'Edit', 'erp' ) );
+            $actions['edit']   = sprintf( '<a href="%s" data-id="%d" data-name="%s" title="%s">%s</a>', $edit_url, $subscriber_contact->user_id, esc_attr( $contact->get_full_name() ), esc_html__( 'Edit this item', 'erp' ), esc_html__( 'Edit', 'erp' ) );
 
             if( apply_filters( 'erp_crm_contact_can_delete_subscriber', true ) ) {
                 $actions['delete'] = sprintf( '<a href="%s" class="submitdelete" data-id="%d" data-group_id="%d" title="%s">%s</a>', $delete_url, $subscriber_contact->user_id, $group_id, esc_html__( 'Delete this item', 'erp' ), esc_html__( 'Delete', 'erp' ) );
@@ -204,7 +204,7 @@ class ContactSubscriberListTable extends \WP_List_Table {
         $full_name = $contact->get_full_name();
         $full_name = ! empty( $full_name ) ? $full_name : '(' . esc_html__( 'No name', 'erp' ) . ')';
 
-        return sprintf( '%4$s <a href="%3$s"><strong>%1$s</strong></a> %2$s', $full_name, $this->row_actions( $actions ), erp_crm_get_details_url( $contact->id, $contact->types ), $contact->get_avatar() );
+        return sprintf( '%4$s <a href="%3$s"><strong>%1$s</strong></a> %2$s', esc_html( $full_name ), $this->row_actions( $actions ), erp_crm_get_details_url( $contact->id, $contact->types ), $contact->get_avatar() );
     }
 
     /**
