@@ -144,14 +144,36 @@ class AjaxHandler {
 	public function search_live_employee() {
 		$this->verify_hrm_nonce();
 
-        $employee_name = isset( $_POST['employee_name'] ) ? sanitize_text_field( wp_unslash( $_POST['employee_name'] ) ) : ''; // phpcs:ignore.
+		if ( ! current_user_can( 'erp_list_employee' ) ) {
+			$this->send_error( array( 'data' => __( 'You do not have sufficient permissions to do this action', 'erp' ) ) );
+		}
+
+		$employee_name = isset( $_POST['employee_name'] ) ? sanitize_text_field( wp_unslash( $_POST['employee_name'] ) ) : '';
 		$users_found   = erp_hr_get_employees( array( 's' => $employee_name ) );
 		$employees     = array();
+
+		// The live search only draws an avatar, a name and a designation, so
+		// that is all it gets. Sending the whole employee record handed every
+		// employee the personal and pay details of everyone they searched for.
+		// The scripts drop these values straight into markup, hence the escaping.
 		foreach ( $users_found as $employee ) {
-			$employee                        = ( new Employee( $employee->get_data()['user_id'] ) )->to_array();
-			$designation                     = ! empty( $employee['work']['designation'] ) ? erp_hr_get_single_designation( (int) $employee['work']['designation'] ) : array();
-			$employee['work']['designation'] = ! empty( $designation ) ? $designation->data : '';
-			$employees[]                     = $employee;
+			$designation_id = (int) $employee->get_designation();
+			$designation    = $designation_id ? erp_hr_get_single_designation( $designation_id ) : null;
+			$title          = ( $designation && ! empty( $designation->data->title ) ) ? $designation->data->title : '';
+
+			$employees[] = array(
+				'id'      => (int) $employee->get_user_id(),
+				'user_id' => (int) $employee->get_user_id(),
+				'name'    => array(
+					'full_name' => esc_html( $employee->get_full_name() ),
+				),
+				'avatar'  => array(
+					'image' => $employee->get_avatar(),
+				),
+				'work'    => array(
+					'designation' => '' !== $title ? array( 'title' => esc_html( $title ) ) : '',
+				),
+			);
 		}
 
 		if ( empty( $employees ) ) {
