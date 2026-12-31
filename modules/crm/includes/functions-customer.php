@@ -115,7 +115,7 @@ function erp_crm_get_employees( $args = [] ) {
 
     if ( false === $results ) {
         $results = $employee_result
-            ->orderBy( $args['orderby'], $args['order'] )
+            ->orderBy( erp_sanitize_sql_column( $args['orderby'], 'id' ), erp_sanitize_sql_order( $args['order'], 'DESC' ) )
             ->get()
             ->toArray();
 
@@ -616,8 +616,8 @@ function erp_crm_customer_prepare_schedule_postdata( $postdata ) {
         return;
     }
 
-    $attachments     = ( isset( $postdata['attachments'] ) ) ? $postdata['attachments'] : [];
-    $old_attachments = ( isset( $postdata['old_attachments'] ) ) ? $postdata['old_attachments'] : [];
+    $attachments     = ( isset( $postdata['attachments'] ) ) ? erp_crm_validate_attachments( $postdata['attachments'] ) : [];
+    $old_attachments = ( isset( $postdata['old_attachments'] ) ) ? erp_crm_validate_attachments( $postdata['old_attachments'] ) : [];
 
     if ( ! empty( $old_attachments) ) {
         foreach( $old_attachments as $old_atch ) {
@@ -1245,7 +1245,7 @@ function erp_crm_get_contact_groups( $args = [] ) {
         }
 
         // Render all collection of data according to above filter (Main query)
-        $results = $contact_group->orderBy( $args['orderby'], $args['order'] )
+        $results = $contact_group->orderBy( erp_sanitize_sql_column( $args['orderby'], 'id' ), erp_sanitize_sql_order( $args['order'], 'DESC' ) )
             ->get()
             ->toArray();
 
@@ -3000,8 +3000,22 @@ function erp_crm_get_email_from_name() {
  */
 function erp_crm_track_email_opened() {
     if ( isset( $_GET['aid'] ) ) {
-        $activity = \WeDevs\ERP\CRM\Models\Activity::find( sanitize_text_field( wp_unslash( $_GET['aid'] ) ) );
-        $extra    = json_decode( base64_decode( $activity->extra ), true );
+        $activity = \WeDevs\ERP\CRM\Models\Activity::find( absint( wp_unslash( $_GET['aid'] ) ) );
+
+        // This endpoint is public. It may only stamp an email that exists, and
+        // only a bounded number of times, or it becomes a way to bloat any row.
+        if ( ! $activity || 'email' !== $activity->type ) {
+            status_header( 404 );
+            exit;
+        }
+
+        $extra = json_decode( base64_decode( $activity->extra ), true );
+        $extra = is_array( $extra ) ? $extra : [];
+
+        if ( isset( $extra['email_opened_at'] ) && is_array( $extra['email_opened_at'] ) && count( $extra['email_opened_at'] ) >= 100 ) {
+            status_header( 204 );
+            exit;
+        }
 
         if ( isset( $extra['email_opened_at'] ) && ! is_array( $extra['email_opened_at'] ) ) {
             $tmp                        = $extra['email_opened_at'];
@@ -3419,7 +3433,7 @@ function erp_crm_get_save_replies( $args = [] ) {
         }
 
         // Render all collection of data according to above filter (Main query)
-        $results = $save_replies->orderBy( $args['orderby'], $args['order'] )
+        $results = $save_replies->orderBy( erp_sanitize_sql_column( $args['orderby'], 'id' ), erp_sanitize_sql_order( $args['order'], 'DESC' ) )
             ->get()
             ->toArray();
 
@@ -4485,6 +4499,55 @@ function erp_crm_get_tasks_menu_html( $selected = '' ) {
     <?php
     // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
     echo ob_get_clean();
+}
+
+/**
+ * Keep only attachments that are real files inside the CRM attachment directory
+ *
+ * Attachment data comes back from the browser. Its `path` is handed to the
+ * mailer, so an unchecked path would mail any file the server can read.
+ *
+ * @param mixed $attachments List of attachments, each with a `path`
+ *
+ * @return array
+ */
+function erp_crm_validate_attachments( $attachments ) {
+    if ( empty( $attachments ) || ! is_array( $attachments ) ) {
+        return [];
+    }
+
+    $dir   = realpath( erp_crm_get_attachment_dir() );
+    $valid = [];
+
+    if ( ! $dir ) {
+        return [];
+    }
+
+    $dir = trailingslashit( wp_normalize_path( $dir ) );
+
+    foreach ( $attachments as $attachment ) {
+        if ( ! is_array( $attachment ) || empty( $attachment['path'] ) || ! is_string( $attachment['path'] ) ) {
+            continue;
+        }
+
+        // Only the file name is taken from the request. The directory is ours.
+        $real = realpath( $dir . wp_basename( wp_normalize_path( $attachment['path'] ) ) );
+
+        if ( ! $real ) {
+            continue;
+        }
+
+        $real = wp_normalize_path( $real );
+
+        if ( 0 !== strpos( $real, $dir ) || ! is_file( $real ) ) {
+            continue;
+        }
+
+        $attachment['path'] = $real;
+        $valid[]            = $attachment;
+    }
+
+    return $valid;
 }
 
 /**

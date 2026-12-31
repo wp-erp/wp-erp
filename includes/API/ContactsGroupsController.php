@@ -260,7 +260,14 @@ class ContactsGroupsController extends REST_Controller {
             return new WP_Error( 'rest_group_invalid_contact_ids', __( 'Required contact ids.', 'erp' ), [ 'status' => 400 ] );
         }
 
-        $contact_ids = explode( ',', str_replace( ' ', '', $request['contact_ids'] ) );
+        $contact_ids = array_filter( array_map( 'absint', explode( ',', str_replace( ' ', '', $request['contact_ids'] ) ) ) );
+
+        // Group rights alone do not cover someone else's contact
+        foreach ( $contact_ids as $contact_id ) {
+            if ( ! current_user_can( 'erp_crm_edit_contact', $contact_id ) ) {
+                return new WP_Error( 'rest_forbidden', __( 'You do not have permission to change this contact.', 'erp' ), [ 'status' => 403 ] );
+            }
+        }
 
         foreach ( $contact_ids as $contact_id ) {
             $data = [
@@ -284,6 +291,10 @@ class ContactsGroupsController extends REST_Controller {
     public function delete_subscribed_contact( $request ) {
         $contact_id = intval( $request['contact_id'] );
         $group_id   = intval( $request['group_id'] );
+
+        if ( ! current_user_can( 'erp_crm_edit_contact', $contact_id ) ) {
+            return new WP_Error( 'rest_forbidden', __( 'You do not have permission to change this contact.', 'erp' ), [ 'status' => 403 ] );
+        }
 
         erp_crm_contact_subscriber_delete( $contact_id, $group_id );
 

@@ -137,6 +137,21 @@ class ContactFormsIntegration {
 
             $contact = apply_filters( 'erp_pre_contact_form_people_data', $contact, $data, $plugin, $form_id );
 
+            // The form is public. Anyone can type someone else's email, so a
+            // submission must never rewrite a record that already exists: it
+            // may only add that person to the form's contact group.
+            $existing_people = ! empty( $contact['email'] )
+                ? \WeDevs\ERP\Framework\Models\People::where( 'email', $contact['email'] )->first()
+                : null;
+
+            if ( $existing_people && $existing_people->id ) {
+                if ( ! empty( $contact_group ) && $existing_people->hasType( 'contact' ) ) {
+                    erp_crm_edit_contact_subscriber( [ $contact_group ], $existing_people->id );
+                }
+
+                return;
+            }
+
             $people_id = erp_insert_people( $contact );
 
             if ( ! is_wp_error( $people_id ) ) {

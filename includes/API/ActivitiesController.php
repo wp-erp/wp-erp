@@ -249,6 +249,20 @@ class ActivitiesController extends REST_Controller {
     public function create_activity( $request ) {
         $item = $this->prepare_item_for_database( $request );
 
+        // This route only creates. An id would make the save update, and move,
+        // an existing activity that the permission check never looked at.
+        unset( $item['id'] );
+
+        if ( isset( $item['message'] ) ) {
+            $item['message'] = wp_kses_post( (string) $item['message'] );
+        }
+
+        foreach ( [ 'email_subject', 'log_type', 'schedule_title', 'title' ] as $text_field ) {
+            if ( isset( $item[ $text_field ] ) && is_scalar( $item[ $text_field ] ) ) {
+                $item[ $text_field ] = sanitize_text_field( (string) $item[ $text_field ] );
+            }
+        }
+
         switch ( $item['type'] ) {
             case 'note':
             case 'email':

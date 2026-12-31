@@ -126,6 +126,11 @@ class People extends Item {
      */
     public function add_meta( $meta_key, $meta_value ) {
         if ( $this->is_wp_user() ) {
+            // Never let people data reach a WP account's roles or sessions
+            if ( erp_is_protected_user_meta_key( $meta_key ) ) {
+                return;
+            }
+
             \add_user_meta( $this->user_id, $meta_key, $meta_value );
         } else {
             \erp_people_add_meta( $this->id, $meta_key, $meta_value );
@@ -140,6 +145,11 @@ class People extends Item {
      */
     public function update_meta( $meta_key, $meta_value ) {
         if ( $this->is_wp_user() ) {
+            // Never let people data reach a WP account's roles or sessions
+            if ( erp_is_protected_user_meta_key( $meta_key ) ) {
+                return;
+            }
+
             \update_user_meta( $this->user_id, $meta_key, $meta_value );
         } else {
             \erp_people_update_meta( $this->id, $meta_key, $meta_value );
@@ -154,6 +164,11 @@ class People extends Item {
      */
     public function delete_meta( $meta_key ) {
         if ( $this->is_wp_user() ) {
+            // Never let people data reach a WP account's roles or sessions
+            if ( erp_is_protected_user_meta_key( $meta_key ) ) {
+                return;
+            }
+
             \delete_user_meta( $this->user_id, $meta_key );
         } else {
             \erp_people_delete_meta( $this->id, $meta_key );

@@ -744,6 +744,20 @@ function erp_insert_people( $args = [], $return_object = false ) {
 
         $existing_people_by_email = \WeDevs\ERP\Framework\Models\People::where( 'email', $args['email'] )->first();
 
+        // No id was given, yet a record with this email exists and is about to
+        // be updated in place. A CRM agent may only do that to a contact they
+        // are allowed to edit; otherwise knowing an email would be enough to
+        // overwrite, and take ownership of, someone else's contact.
+        if (
+            ! empty( $existing_people_by_email->email )
+            && function_exists( 'erp_crm_is_current_user_crm_agent' )
+            && erp_crm_is_current_user_crm_agent()
+            && ! erp_crm_is_current_user_manager()
+            && ! current_user_can( 'erp_crm_edit_contact', $existing_people_by_email->id )
+        ) {
+            return new WP_Error( 'people-exists', __( 'A record with this email address already exists.', 'erp' ) );
+        }
+
         if ( ! empty( $existing_people_by_email->email ) && $existing_people_by_email->hasType( $people_type ) ) {
             $is_existing_people = true;
             $people             = $existing_people_by_email;

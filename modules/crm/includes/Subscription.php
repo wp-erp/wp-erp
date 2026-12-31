@@ -817,7 +817,7 @@ class Subscription {
             $this->send_error( [ 'msg' => __( 'Invalid operation', 'erp' ) ] );
         } else {
             parse_str( wp_unslash( $_POST['form_data'] ), $form_data );
-            $form_data = map_deep( 'sanitize_text_field', $form_data );
+            $form_data = map_deep( $form_data, 'sanitize_text_field' );
         }
 
         if ( empty( $form_data['id'] ) ) {

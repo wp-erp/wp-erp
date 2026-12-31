@@ -83,7 +83,7 @@ class FormHandler {
      * @return void
      */
     public function contact_groups_bulk_action() {
-        if ( current_user_can( 'erp_crm_agent' ) ) {
+        if ( ! current_user_can( erp_crm_get_manager_role() ) ) {
             return;
         }
 
