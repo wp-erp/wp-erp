@@ -740,7 +740,7 @@ function erp_insert_people( $args = [], $return_object = false ) {
         }
 
         $args['created_by'] = get_current_user_id() ? get_current_user_id() : 1;
-        $args['hash']       = sha1( microtime() . 'erp-unique-hash-id' . $args['email'] );
+        $args['hash']       = bin2hex( random_bytes( 20 ) );
 
         $existing_people_by_email = \WeDevs\ERP\Framework\Models\People::where( 'email', $args['email'] )->first();
 
@@ -881,8 +881,8 @@ function erp_insert_people( $args = [], $return_object = false ) {
     $hash = $people->hash;
 
     if ( empty( $hash ) ) {
-        $hash_id = sha1( microtime() . 'erp-unique-hash-id' . $people->email );
-        $people->update( [ 'hash', $hash_id ] );
+        $hash_id = bin2hex( random_bytes( 20 ) );
+        $people->update( [ 'hash' => $hash_id ] );
     }
 
     erp_crm_purge_cache( [

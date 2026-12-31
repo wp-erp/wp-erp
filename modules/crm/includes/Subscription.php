@@ -399,7 +399,7 @@ class Subscription {
                 'group_id' => $group_id,
             ] )->first();
 
-            $hash = sha1( microtime() . 'erp-subscription-form' . $group_id . $contact_id );
+            $hash = bin2hex( random_bytes( 20 ) );
 
             if ( empty( $existing_subscriber ) ) {
                 $status = $is_double_optin_enabled ? 'unconfirmed' : 'subscribe';
@@ -647,7 +647,7 @@ class Subscription {
         $contact = new Contact( $people_id );
 
         if ( ! $contact->hash ) {
-            $hash = sha1( microtime() . 'erp-confirm-subscription' . $people_id );
+            $hash = bin2hex( random_bytes( 20 ) );
             $contact->update_contact_hash( $hash );
         }
     }

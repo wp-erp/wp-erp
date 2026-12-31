@@ -402,7 +402,7 @@ class Ajax {
                     ] )->first();
 
                     if ( empty( $existing_data ) ) {
-                        $hash = sha1( microtime() . 'erp-subscription-form' . $contact_group . $people->id );
+                        $hash = bin2hex( random_bytes( 20 ) );
 
                         erp_crm_create_new_contact_subscriber( [
                             'group_id'       => $contact_group,
@@ -939,7 +939,7 @@ class Ajax {
                 $existing_data = \WeDevs\ERP\CRM\Models\ContactSubscriber::where( [ 'group_id' => $contact_group, 'user_id' => $people->id ] )->first();
 
                 if ( empty( $existing_data ) ) {
-                    $hash = sha1( microtime() . 'erp-subscription-form' . $contact_group . $people->id );
+                    $hash = bin2hex( random_bytes( 20 ) );
 
                     erp_crm_create_new_contact_subscriber( [
                         'group_id'          => $contact_group,

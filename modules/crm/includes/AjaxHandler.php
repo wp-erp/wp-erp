@@ -1536,7 +1536,7 @@ class AjaxHandler {
 
 				$contact_owner_id = $contact->get_contact_owner();
 				$server_host      = apply_filters( 'erp_crm_activity_server_host', \erp_crm_get_server_host() );
-				$message_id       = md5( uniqid( time() ) ) . ".{$user_id}.{$contact_owner_id}.r2@{$server_host}";
+				$message_id       = erp_crm_generate_email_thread_id( $user_id, $contact_owner_id, 'r2' ) . "@{$server_host}";
 
 				$custom_headers = array(
 					'In-Reply-To' => "<{$message_id}>",
@@ -2288,10 +2288,9 @@ class AjaxHandler {
 
 		$uploaded_files = array();
 		foreach ( $valid_files as $file ) {
-			$new_filename = $file['name'];
-			if ( file_exists( trailingslashit( $path ) . $file['name'] ) ) {
-				$new_filename = uniqid() . '.' . $file['ext'];
-			}
+			// Stored under a name nobody can guess: the directory is public,
+			// so the name is all that keeps one customer's file from another.
+			$new_filename = strtolower( wp_generate_password( 20, false ) ) . '-' . sanitize_file_name( $file['name'] );
 
 			$relative_filepath = trailingslashit( $path ) . $new_filename;
 			if ( move_uploaded_file( $file['tmp_name'], $relative_filepath ) ) { // phpcs:ignore Generic.PHP.ForbiddenFunctions.Found

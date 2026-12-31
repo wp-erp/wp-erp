@@ -1500,7 +1500,7 @@ function erp_crm_create_new_contact_subscriber( $args = [] ) {
     $subscriber = \WeDevs\ERP\CRM\Models\ContactSubscriber::create( $args );
 
     $contact = new \WeDevs\ERP\CRM\Contact( $subscriber->user_id );
-    $hash_id = sha1( microtime() . 'erp-subscription' . $args['group_id'] . $args['user_id'] );
+    $hash_id = bin2hex( random_bytes( 20 ) );
 
     if ( ! $contact->hash ) {
         $contact->update_contact_hash( $hash_id );
@@ -1667,7 +1667,7 @@ function erp_crm_edit_contact_subscriber( $groups, $user_id ) {
             $data = [
                 'user_id'  => $user_id,
                 'group_id' => $new_group_id,
-                'hash'     => sha1( microtime() . 'erp-subscription' . $new_group_id . $user_id ),
+                'hash'     => bin2hex( random_bytes( 20 ) ),
             ];
 
             erp_crm_create_new_contact_subscriber( $data );
@@ -2744,7 +2744,7 @@ function erp_crm_save_email_activity( $email, $inbound_email_address ) {
         $headers .= 'Content-Type: text/html; charset=UTF-8' . "\r\n";
 
         $server_host = apply_filters( 'erp_crm_activity_server_host', erp_crm_get_server_host() );
-        $message_id  = md5( uniqid( time() ) ) . '.' . $contact_id . '.' . $contact_owner_id . '.r2@' . $server_host;
+        $message_id  = erp_crm_generate_email_thread_id( $contact_id, $contact_owner_id, 'r2' ) . '@' . $server_host;
 
         $custom_headers = [
             'Message-ID'  => "<{$message_id}>",
@@ -2836,7 +2836,7 @@ function erp_crm_save_contact_owner_email_activity( $email, $inbound_email_addre
     $headers .= 'Content-Type: text/html; charset=UTF-8' . "\r\n";
 
     $server_host = apply_filters( 'erp_crm_activity_server_host', erp_crm_get_server_host() );
-    $message_id  = md5( uniqid( time() ) ) . '.' . $save_data['user_id'] . '.' . $save_data['created_by'] . '.r1@' . $server_host;
+    $message_id  = erp_crm_generate_email_thread_id( $save_data['user_id'], $save_data['created_by'], 'r1' ) . '@' . $server_host;
 
     $custom_headers = [
         'Message-ID'  => "<{$message_id}>",
@@ -3787,6 +3787,12 @@ function erp_crm_check_new_inbound_emails() {
                 $message_id       = $matches[1];
                 $message_id_parts = explode( '.', $message_id );
 
+                // Anyone can send an email to the inbox and write any ids into
+                // its References header
+                if ( ! erp_crm_is_trusted_inbound_email( $email, $message_id_parts ) ) {
+                    continue;
+                }
+
                 $email['hash'] = $message_id_parts[0];
                 $email['cid']  = $message_id_parts[1];
                 $email['sid']  = $message_id_parts[2];
@@ -4503,6 +4509,91 @@ function erp_crm_get_tasks_menu_html( $selected = '' ) {
 }
 
 /**
+ * Build the Message-ID local part that ties a CRM email to its contact and owner
+ *
+ * A reply quotes it back in its References header, which is how an inbound
+ * email finds its place in a timeline. The first part is signed, so the ids
+ * in it cannot simply be typed in by whoever sends an email to the inbox.
+ *
+ * @param int    $contact_id Contact (people) id
+ * @param int    $user_id    WP user id of the owner or sender
+ * @param string $type       r1 or r2
+ *
+ * @return string
+ */
+function erp_crm_generate_email_thread_id( $contact_id, $user_id, $type ) {
+    $contact_id = absint( $contact_id );
+    $user_id    = absint( $user_id );
+    $type       = 'r1' === $type ? 'r1' : 'r2';
+    $nonce      = bin2hex( random_bytes( 8 ) );
+    $signature  = substr( hash_hmac( 'sha256', "$nonce.$contact_id.$user_id.$type", wp_salt( 'auth' ) ), 0, 32 );
+
+    return "{$nonce}{$signature}.{$contact_id}.{$user_id}.{$type}";
+}
+
+/**
+ * Whether an inbound email may be filed under the contact and user its References header names
+ *
+ * @param array $email Parsed email, with its headers
+ * @param array $parts The four parts of the thread id: token, contact id, user id, type
+ *
+ * @return bool
+ */
+function erp_crm_is_trusted_inbound_email( $email, $parts ) {
+    if ( count( $parts ) < 4 ) {
+        return false;
+    }
+
+    list( $token, $contact_id, $user_id, $type ) = $parts;
+
+    $trusted = false;
+
+    if ( 48 === strlen( $token ) ) {
+        $nonce    = substr( $token, 0, 16 );
+        $expected = substr( hash_hmac( 'sha256', $nonce . '.' . absint( $contact_id ) . '.' . absint( $user_id ) . '.' . $type, wp_salt( 'auth' ) ), 0, 32 );
+        $trusted  = hash_equals( $expected, substr( $token, 16 ) );
+    } elseif ( erp_crm_accepts_unsigned_email_threads() ) {
+        // An email sent before thread ids were signed. Its reply is accepted
+        // only from one of the two people the thread is between, and only for
+        // a limited time after the upgrade: a From header can be forged, so
+        // this path must not stay open.
+        $from = isset( $email['headers']['From'] ) ? (string) $email['headers']['From'] : '';
+
+        if ( preg_match( '/[A-Z0-9._%+\'-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i', $from, $match ) ) {
+            $sender  = strtolower( $match[0] );
+            $contact = \WeDevs\ERP\Framework\Models\People::find( absint( $contact_id ) );
+            $user    = get_userdata( absint( $user_id ) );
+
+            $trusted = ( $contact && $contact->email && strtolower( $contact->email ) === $sender )
+                || ( $user && strtolower( $user->user_email ) === $sender );
+        }
+    }
+
+    return (bool) apply_filters( 'erp_crm_is_trusted_inbound_email', $trusted, $email, $parts );
+}
+
+/**
+ * Whether replies to emails sent before thread ids were signed are still accepted
+ *
+ * Open for 90 days from the first inbound check after the upgrade, so threads
+ * already in progress keep working, then closed for good.
+ *
+ * @return bool
+ */
+function erp_crm_accepts_unsigned_email_threads() {
+    $since = (int) get_option( 'erp_crm_signed_thread_ids_since', 0 );
+
+    if ( ! $since ) {
+        $since = time();
+        update_option( 'erp_crm_signed_thread_ids_since', $since, false );
+    }
+
+    $accepts = ( time() - $since ) < 90 * DAY_IN_SECONDS;
+
+    return (bool) apply_filters( 'erp_crm_accepts_unsigned_email_threads', $accepts, $since );
+}
+
+/**
  * Keep only attachments that are real files inside the CRM attachment directory
  *
  * Attachment data comes back from the browser. Its `path` is handed to the
@@ -4566,6 +4657,11 @@ function erp_crm_get_attachment_dir() {
 
     if ( ! file_exists( $full_path ) ) {
         wp_mkdir_p( $full_path );
+    }
+
+    // Customer documents live here. Stop the web server listing them.
+    if ( is_dir( $full_path ) && ! file_exists( trailingslashit( $full_path ) . 'index.php' ) ) {
+        @file_put_contents( trailingslashit( $full_path ) . 'index.php', "<?php\n// Silence is golden.\n" ); // phpcs:ignore
     }
 
     return $full_path;
