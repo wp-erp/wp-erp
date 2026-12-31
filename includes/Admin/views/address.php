@@ -12,7 +12,7 @@
         <?php erp_html_form_input( [
             'label'    => __( 'Address Line 1', 'erp' ),
             'name'     => 'address_1',
-            'value'    => '{{{ data.address_1 }}}',
+            'value'    => '{{ data.address_1 }}',
             'required' => true,
         ] ); ?>
     </li>

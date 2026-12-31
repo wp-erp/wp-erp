@@ -55,7 +55,7 @@
                         :showItemNumbers="false"
                         :showCb="false">
                         <template slot="name" slot-scope="data">
-                            <span v-html="data.row.name"></span>
+                            <span>{{ data.row.name }}</span>
                             <p class="additional" v-for="additional in data.row.additional">
                                 {{additional.name}}   <em>{{ moneyFormat( Math.abs(additional.balance) ) }}</em>
                             </p>
@@ -83,7 +83,7 @@
                         :showItemNumbers="false"
                         :showCb="false">
                         <template slot="name" slot-scope="data">
-                            <span v-html="data.row.name"> </span>
+                            <span>{{ data.row.name }}</span>
                             <p class="additional" v-for="additional in data.row.additional">
                              {{additional.name}}   <em>{{ moneyFormat( Math.abs(additional.balance) ) }}</em>
                             </p>
@@ -109,7 +109,7 @@
                         :showItemNumbers="false"
                         :showCb="false">
                         <template slot="name" slot-scope="data">
-                            <span v-html="data.row.name"> </span>
+                            <span>{{ data.row.name }}</span>
                         </template>
                         <template slot="balance" slot-scope="data">
                             <span v-if="isNaN(data.row.balance)">{{data.row.balance}}</span>

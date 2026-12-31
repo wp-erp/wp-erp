@@ -162,7 +162,7 @@ function erp_crm_get_crm_user_html_dropdown( $selected = '' ) {
                 $title = $user->display_name;
             }
 
-            $dropdown .= sprintf( "<option value='%s'%s>%s</option>\n", $user->ID, selected( $selected, $user->ID, false ), $title );
+            $dropdown .= sprintf( "<option value='%s'%s>%s</option>\n", absint( $user->ID ), selected( $selected, $user->ID, false ), erp_esc_template_html( $title ) );
         }
     }
 
@@ -266,7 +266,7 @@ function erp_crm_get_life_stages_dropdown( $label = [], $selected = '' ) {
 
     if ( $life_stages ) {
         foreach ( $life_stages as $key => $title ) {
-            $dropdown .= sprintf( "<option value='%s'%s>%s</option>\n", $key, selected( $selected, $key, false ), $title );
+            $dropdown .= sprintf( "<option value='%s'%s>%s</option>\n", esc_attr( $key ), selected( $selected, $key, false ), erp_esc_template_html( $title ) );
         }
     }
 
@@ -1444,7 +1444,7 @@ function erp_crm_get_contact_group_dropdown( $label = [] ) {
     $unsubscribe_text = '';
 
     foreach ( $groups as $key => $group ) {
-        $list[ $key ] = '<span class="group-name">' . $group . '</span>';
+        $list[ $key ] = '<span class="group-name">' . esc_html( $group ) . '</span>';
     }
 
     if ( $label ) {
@@ -3233,7 +3233,7 @@ function erp_crm_activity_assign_dropdown_html( $contact_id, $selected = '' ) {
                         $title = $user->display_name;
                     }
 
-                    $dropdown .= sprintf( "<option value='%s'%s>%s</option>\n", $user->ID, selected( $selected, $user->ID, false ), $title );
+                    $dropdown .= sprintf( "<option value='%s'%s>%s</option>\n", absint( $user->ID ), selected( $selected, $user->ID, false ), erp_esc_template_html( $title ) );
                 }
             }
         }
@@ -3242,7 +3242,7 @@ function erp_crm_activity_assign_dropdown_html( $contact_id, $selected = '' ) {
 
         if( intval( $curr_user->ID ) === intval( $contact->contact_owner ) ) {
             $title = sprintf( '%s ( %s )', __( 'Me', 'erp' ), $curr_user->display_name );
-            $dropdown .= sprintf( "<option value='%s'%s>%s</option>", $curr_user->ID, 'selected', $title );
+            $dropdown .= sprintf( "<option value='%s'%s>%s</option>", absint( $curr_user->ID ), ' selected', erp_esc_template_html( $title ) );
         }
     }
 
@@ -3526,7 +3526,8 @@ function erp_crm_render_save_replies( $template_id, $contact_id ) {
                 } elseif ( $shortcode == '%state%' ) {
                     $data[] = erp_get_state_name( $contacts_info->country, $contacts_info->{$shortcode_val['key']} );
                 } else {
-                    $data[] = $contacts_info->{$shortcode_val['key']};
+                    // The result is put into the editor as HTML
+                    $data[] = esc_html( (string) $contacts_info->{$shortcode_val['key']} );
                 }
             }
         }
@@ -3890,7 +3891,7 @@ function erp_crm_contact_source_dropdown( $selected = '' ) {
 
     if ( $sources ) {
         foreach ( $sources as $key => $title ) {
-            $dropdown .= sprintf( "<option value='%s'%s>%s</option>\n", $key, selected( $selected, $key, false ), $title );
+            $dropdown .= sprintf( "<option value='%s'%s>%s</option>\n", esc_attr( $key ), selected( $selected, $key, false ), erp_esc_template_html( $title ) );
         }
     }
 

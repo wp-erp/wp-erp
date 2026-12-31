@@ -609,8 +609,20 @@ function erp_insert_people( $args = [], $return_object = false ) {
         }
     }
 
+    // Every writer ends up here (REST, AJAX, imports, contact forms), and these
+    // fields are shown in lists and timelines, so no markup is kept in them.
+    foreach ( [ 'first_name', 'last_name', 'company', 'other', 'fax', 'street_1', 'street_2', 'city', 'state', 'postal_code', 'country', 'currency', 'life_stage' ] as $text_field ) {
+        if ( isset( $args[ $text_field ] ) && is_scalar( $args[ $text_field ] ) ) {
+            $args[ $text_field ] = sanitize_text_field( (string) $args[ $text_field ] );
+        }
+    }
+
+    if ( isset( $args['notes'] ) && is_scalar( $args['notes'] ) ) {
+        $args['notes'] = sanitize_textarea_field( (string) $args['notes'] );
+    }
+
     //sensitization
-    $args['email'] = strtolower( trim( $args['email'] ) );
+    $args['email'] = strtolower( trim( sanitize_text_field( (string) $args['email'] ) ) );
 
     if ( ! empty( $args['phone'] ) ) {
         $args['phone'] = erp_sanitize_phone_number( $args['phone'], true );

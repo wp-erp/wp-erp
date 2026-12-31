@@ -572,8 +572,8 @@ class LedgersAccountsController extends \WeDevs\ERP\API\REST_Controller {
 
         $prepared_item['chart_id']    = ! empty( $request['chart_id'] ) ? (int) $request['chart_id'] : '';
         $prepared_item['category_id'] = ! empty( $request['category_id'] ) ? (int) $request['category_id'] : null;
-        $prepared_item['name']        = ! empty( $request['name'] ) ? $request['name'] : '';
-        $prepared_item['code']        = ! empty( $request['code'] ) ? $request['code'] : null;
+        $prepared_item['name']        = ! empty( $request['name'] ) ? sanitize_text_field( $request['name'] ) : '';
+        $prepared_item['code']        = ! empty( $request['code'] ) ? sanitize_text_field( $request['code'] ) : null;
 
         return $prepared_item;
     }

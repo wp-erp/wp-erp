@@ -201,8 +201,28 @@ class ContactsController extends REST_Controller {
     public function create_contacts( $request ) {
         $contacts = json_decode( $request->get_body(), true );
 
+        if ( ! is_array( $contacts ) ) {
+            return new WP_Error( 'rest_invalid_param', __( 'A list of contacts is expected.', 'erp' ), [ 'status' => 400 ] );
+        }
+
+        $is_manager = current_user_can( 'manage_options' ) || erp_crm_is_current_user_manager();
+
         foreach ( $contacts as $contact ) {
+            if ( ! is_array( $contact ) ) {
+                continue;
+            }
+
             $item = $this->prepare_item_for_database( $contact );
+
+            // Only contacts and companies are made here, and an agent can
+            // only create records of their own.
+            if ( ! isset( $item['type'] ) || ! in_array( $item['type'], [ 'contact', 'company' ], true ) ) {
+                $item['type'] = 'contact';
+            }
+
+            if ( ! $is_manager ) {
+                $item['contact_owner'] = get_current_user_id();
+            }
 
             // A create request must never point at an existing record.
             unset( $item['id'] );

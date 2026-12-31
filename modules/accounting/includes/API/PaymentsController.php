@@ -364,7 +364,7 @@ class PaymentsController extends \WeDevs\ERP\API\REST_Controller {
         }
 
         if ( isset( $request['attachments'] ) ) {
-            $prepared_item['attachments'] = maybe_serialize( $request['attachments'] );
+            $prepared_item['attachments'] = maybe_serialize( erp_acct_sanitize_attachments( $request['attachments'] ) );
         }
 
         if ( isset( $request['billing_address'] ) ) {

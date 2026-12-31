@@ -218,7 +218,7 @@ class BillsController extends \WeDevs\ERP\API\REST_Controller {
             $item_total[ $key ] = $item['amount'];
         }
 
-        $bill_data['attachments']     = maybe_serialize( $bill_data['attachments'] );
+        $bill_data['attachments']     = maybe_serialize( erp_acct_sanitize_attachments( $bill_data['attachments'] ) );
         $bill_data['billing_address'] = isset( $bill_data['billing_address'] ) ? maybe_serialize( $bill_data['billing_address'] ) : '';
         $bill_data['amount']          = array_sum( $item_total );
 
@@ -267,7 +267,7 @@ class BillsController extends \WeDevs\ERP\API\REST_Controller {
             $item_total[ $key ] = $item['amount'];
         }
 
-        $bill_data['attachments']     = maybe_serialize( $bill_data['attachments'] );
+        $bill_data['attachments']     = maybe_serialize( erp_acct_sanitize_attachments( $bill_data['attachments'] ) );
         $bill_data['billing_address'] = isset( $bill_data['billing_address'] ) ? maybe_serialize( $bill_data['billing_address'] ) : '';
         $bill_data['amount']          = array_sum( $item_total );
 

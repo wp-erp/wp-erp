@@ -1590,7 +1590,7 @@ class AjaxHandler {
 
 		$post_data = array(
 			'title'   => get_the_title(),
-			'content' => wpautop( get_the_content() ),
+			'content' => wp_kses_post( wpautop( get_the_content() ) ),
 		);
 
 		wp_reset_postdata();

@@ -620,8 +620,8 @@ class Ajax {
             $this->send_error( __( 'Audit log entry does not exist.', 'erp' ) );
         }
 
-        $old_value = maybe_unserialize( base64_decode( (string) $log->old_value ) );
-        $new_value = maybe_unserialize( base64_decode( (string) $log->new_value ) );
+        $old_value = self::decode_log_value( $log->old_value );
+        $new_value = self::decode_log_value( $log->new_value );
 
         // "add"/"delete" entries store no diff, so there may be nothing to iterate
         $old_value = is_array( $old_value ) ? $old_value : [];
@@ -1103,5 +1103,22 @@ class Ajax {
         $disabled_key = sanitize_text_field( wp_unslash( $_POST['wperp_offer_key'] ) );
 
         update_option( $offer_key, $disabled_key );
+    }
+
+    /**
+     * Decode a stored audit log value without reviving objects
+     *
+     * @param mixed $value Base64 encoded, serialised value
+     *
+     * @return mixed
+     */
+    private static function decode_log_value( $value ) {
+        $decoded = base64_decode( (string) $value ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode
+
+        if ( ! is_string( $decoded ) || ! is_serialized( $decoded ) ) {
+            return $decoded;
+        }
+
+        return @unserialize( trim( $decoded ), [ 'allowed_classes' => false ] ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize
     }
 }

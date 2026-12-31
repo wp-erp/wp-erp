@@ -141,7 +141,7 @@ class LeavePoliciesListTable extends \WP_List_Table {
                 return number_format_i18n( $leave_policy->days, 0 );
 
             case 'calendar_color':
-                return '<span class="leave-color" style="background-color: ' . $leave_policy->color . ' "></span>';
+                return '<span class="leave-color" style="background-color: ' . esc_attr( sanitize_hex_color( $leave_policy->color ) ) . ' "></span>';
 
             case 'description':
                 $title       = esc_attr( $leave_policy->description );
@@ -229,7 +229,7 @@ class LeavePoliciesListTable extends \WP_List_Table {
      */
     public function single_row( $item ) {
         // $item->effective_date = preg_replace( '/\s.+$/', '', $item->effective_date ); ?>
-            <tr data-json='<?php echo wp_json_encode( $item ); ?>'>
+            <tr data-json='<?php echo esc_attr( wp_json_encode( $item ) ); ?>'>
                 <?php $this->single_row_columns( $item ); ?>
             </tr>
         <?php

@@ -255,7 +255,7 @@ class PurchasesController extends \WeDevs\ERP\API\REST_Controller {
 
         $purchase_data['tax']           = array_sum( $item_tax_total );
         $purchase_data['amount']        = array_sum( $item_total ) + $purchase_data['tax'] ;
-        $purchase_data['attachments']   = maybe_serialize( $request['attachments'] );
+        $purchase_data['attachments']   = maybe_serialize( erp_acct_sanitize_attachments( $request['attachments'] ) );
         $additional_fields['namespace'] = $this->namespace;
         $additional_fields['rest_base'] = $this->rest_base;
 
@@ -302,7 +302,7 @@ class PurchasesController extends \WeDevs\ERP\API\REST_Controller {
             $tax_total[ $key ]  = $item['tax_amount'];
         }
 
-        $purchase_data['attachments']     = maybe_serialize( $purchase_data['attachments'] );
+        $purchase_data['attachments']     = maybe_serialize( erp_acct_sanitize_attachments( $purchase_data['attachments'] ) );
         $purchase_data['billing_address'] = isset( $purchase_data['billing_address'] ) ? maybe_serialize( $purchase_data['billing_address'] ) : '';
         $purchase_data['amount']          = array_sum( $item_total );
         $purchase_data['tax']             = array_sum( $tax_total );
@@ -432,7 +432,7 @@ class PurchasesController extends \WeDevs\ERP\API\REST_Controller {
         }
 
         if ( isset( $request['attachments'] ) ) {
-            $prepared_item['attachments'] = maybe_serialize( $request['attachments'] );
+            $prepared_item['attachments'] = maybe_serialize( erp_acct_sanitize_attachments( $request['attachments'] ) );
         }
 
         if ( isset( $request['billing_address'] ) ) {

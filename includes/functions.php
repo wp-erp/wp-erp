@@ -270,7 +270,7 @@ function erp_get_currencies_dropdown( $selected = '' ) {
 
 	foreach ( $currencies as $key => $value ) {
 		$select   = ( $key === $selected ) ? ' selected="selected"' : '';
-		$options .= sprintf( "<option value='%s'%s>%s</option>\n", esc_attr( $key ), $select, $value );
+		$options .= sprintf( "<option value='%s'%s>%s</option>\n", esc_attr( $key ), $select, erp_esc_template_html( $value ) );
 	}
 
 	return $options;

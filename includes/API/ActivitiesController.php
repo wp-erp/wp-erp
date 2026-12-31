@@ -455,7 +455,8 @@ class ActivitiesController extends REST_Controller {
                 }
 
                 if ( isset( $request['schedule_type'] ) ) {
-                    $prepared_item['schedule_type'] = $request['schedule_type'];
+                    // Shown in the activity timeline; only the known kinds.
+                    $prepared_item['schedule_type'] = in_array( $request['schedule_type'], [ 'call', 'meeting', 'email', 'sms' ], true ) ? $request['schedule_type'] : 'meeting';
                 }
 
                 if ( isset( $request['allow_notification'] ) ) {

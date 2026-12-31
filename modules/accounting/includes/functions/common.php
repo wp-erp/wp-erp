@@ -37,6 +37,39 @@ function erp_acct_store_attachment( $file ) {
 }
 
 /**
+ * Keep only attachment links that are plain http(s) URLs
+ *
+ * The list comes back from the browser and each entry is later printed as a
+ * link, so anything else (a javascript: URL, for one) is dropped.
+ *
+ * @param mixed $attachments
+ *
+ * @return array
+ */
+function erp_acct_sanitize_attachments( $attachments ) {
+    // Already serialised by an earlier step. Never revive objects from it.
+    if ( is_string( $attachments ) && is_serialized( $attachments ) ) {
+        $attachments = @unserialize( trim( $attachments ), [ 'allowed_classes' => false ] ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize
+    }
+
+    if ( empty( $attachments ) || ! is_array( $attachments ) ) {
+        return [];
+    }
+
+    $clean = [];
+
+    foreach ( $attachments as $attachment ) {
+        $url = is_string( $attachment ) ? esc_url_raw( $attachment, [ 'http', 'https' ] ) : '';
+
+        if ( '' !== $url ) {
+            $clean[] = $url;
+        }
+    }
+
+    return $clean;
+}
+
+/**
  * Upload attachments
  *
  * @return array

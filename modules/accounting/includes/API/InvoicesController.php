@@ -258,7 +258,7 @@ class InvoicesController extends REST_Controller {
         $invoice_data['tax_rate_id']     = $request['tax_rate_id'];
         $invoice_data['tax']             = $item_tax_total;
         $invoice_data['amount']          = $item_total;
-        $invoice_data['attachments']     = maybe_serialize( $request['attachments'] );
+        $invoice_data['attachments']     = maybe_serialize( erp_acct_sanitize_attachments( $request['attachments'] ) );
         $additional_fields['namespace']  = $this->namespace;
         $additional_fields['rest_base']  = $this->rest_base;
 
@@ -318,7 +318,7 @@ class InvoicesController extends REST_Controller {
         $invoice_data['tax_rate_id']     = $request['tax_rate_id'];
         $invoice_data['tax']             = $item_tax_total;
         $invoice_data['amount']          = $item_total;
-        $invoice_data['attachments']     = maybe_serialize( $request['attachments'] );
+        $invoice_data['attachments']     = maybe_serialize( erp_acct_sanitize_attachments( $request['attachments'] ) );
         $additional_fields['namespace']  = $this->namespace;
         $additional_fields['rest_base']  = $this->rest_base;
 
@@ -526,7 +526,7 @@ class InvoicesController extends REST_Controller {
         }
 
         if ( isset( $request['attachments'] ) ) {
-            $prepared_item['attachments'] = maybe_serialize( $request['attachments'] );
+            $prepared_item['attachments'] = maybe_serialize( erp_acct_sanitize_attachments( $request['attachments'] ) );
         }
 
         if ( isset( $request['particulars'] ) ) {

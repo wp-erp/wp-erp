@@ -237,7 +237,7 @@ class ExpensesController extends \WeDevs\ERP\API\REST_Controller {
             $item_amount[ $key ] = $item['amount'];
             $item_total[ $key ]  = $item['amount'];
         }
-        $expense_data['attachments'] = maybe_serialize( $request['attachments'] );
+        $expense_data['attachments'] = maybe_serialize( erp_acct_sanitize_attachments( $request['attachments'] ) );
         $expense_data['amount']      = array_sum( $item_total );
 
         $expense = erp_acct_insert_expense( $expense_data );
@@ -280,7 +280,7 @@ class ExpensesController extends \WeDevs\ERP\API\REST_Controller {
             $item_amount[ $key ] = $item['amount'];
             $item_total[ $key ]  = $item['amount'];
         }
-        $expense_data['attachments'] = maybe_serialize( $request['attachments'] );
+        $expense_data['attachments'] = maybe_serialize( erp_acct_sanitize_attachments( $request['attachments'] ) );
         $expense_data['amount']      = array_sum( $item_total );
 
         $old_data   = erp_acct_get_expense( $id );

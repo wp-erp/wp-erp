@@ -197,7 +197,7 @@ function erp_hr_get_designation_dropdown( $selected = '' ) {
 
     if ( $designations ) {
         foreach ( $designations as $key => $title ) {
-            $dropdown .= sprintf( "<option value='%s'%s>%s</option>\n", $key, selected( $selected, $key, false ), $title );
+            $dropdown .= sprintf( "<option value='%s'%s>%s</option>\n", esc_attr( $key ), selected( $selected, $key, false ), erp_esc_template_html( $title ) );
         }
     }
 

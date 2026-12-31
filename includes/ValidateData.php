@@ -310,7 +310,12 @@ class ValidateData {
                         case 'is_phone':
                             if ( $rule_value === 'true' && ! empty( $field_value ) && ! erp_is_valid_contact_no( $field_value ) ) {
                                 if ( false !== strpos( $field_value, 'E' ) ) {
-                                    $errors[] = __( "The input ({$field_value}) for {$field_name} may be exponential. Please change your number in proper format.", 'erp' );
+                                    $errors[] = sprintf(
+                                        /* translators: 1: the value given, 2: the field name */
+                                        __( 'The input (%1$s) for %2$s may be exponential. Please change your number in proper format.', 'erp' ),
+                                        esc_html( $field_value ),
+                                        esc_html( $field_name )
+                                    );
                                 } else {
                                     $errors[] = __( "{$field_name} is not valid. Minimum 4 and maximum 18 digits are expected.", 'erp' );
                                 }

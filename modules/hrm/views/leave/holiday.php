@@ -125,7 +125,7 @@ class Leave_Holiday_List_Table extends WP_List_Table {
      */
     public function single_row( $item ) {
         ?>
-            <tr data-json='<?php echo wp_json_encode( $item ); ?>'>
+            <tr data-json='<?php echo esc_attr( wp_json_encode( $item ) ); ?>'>
                 <?php $this->single_row_columns( $item ); ?>
             </tr>
         <?php
