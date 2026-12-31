@@ -53,3 +53,6 @@ plugin-deploy.sh
 
 # Playwright MCP test artefacts (screenshots, snippets, console logs)
 .playwright-mcp/
+
+# PHPUnit
+.phpunit.result.cache

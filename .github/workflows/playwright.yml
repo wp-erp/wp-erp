@@ -330,6 +330,79 @@ jobs:
                   if-no-files-found: ignore
                   retention-days: 1
 
+    # ── PHPUnit integration suite (tests/phpunit). ─────────────────────────────
+    # Runs inside wp-env's tests-cli container, against the WordPress test library
+    # and a real database, with HR, CRM and Accounting active. It needs the dev
+    # Composer packages (PHPUnit + polyfills), so it installs its own vendor/
+    # instead of using the --no-dev build artifact.
+    php_tests:
+        name: php tests
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        steps:
+            - name: Checkout wp-erp (free)
+              uses: actions/checkout@v4
+
+            - name: Setup PHP
+              uses: shivammathur/setup-php@v2
+              with:
+                  php-version: '8.2'
+                  tools: composer:v2
+                  coverage: none
+
+            - name: Composer install (with dev packages)
+              run: composer install -o --no-interaction
+
+            - name: Use Node.js 20
+              uses: actions/setup-node@v4
+              with:
+                  node-version: 20
+                  cache: npm
+                  cache-dependency-path: tests/pw/package-lock.json
+
+            - name: Cache tests/pw node_modules
+              id: pw-nm
+              uses: actions/cache@v4
+              with:
+                  path: tests/pw/node_modules
+                  key: pw-nm-${{ runner.os }}-${{ hashFiles('tests/pw/package-lock.json') }}
+
+            - name: Install test dependencies
+              if: steps.pw-nm.outputs.cache-hit != 'true'
+              working-directory: tests/pw
+              run: npm ci --prefer-offline --no-audit --no-fund
+
+            - name: Prepare wp-env config (lite)
+              working-directory: tests/pw
+              run: |
+                  cp .env.example .env
+                  mkdir -p wp-data && touch wp-data/debug.log
+                  rm -f .wp-env.override.json
+
+            - name: Route Docker Hub through a mirror
+              run: |
+                  sudo mkdir -p /etc/docker
+                  if [ -s /etc/docker/daemon.json ]; then
+                      sudo jq '. + {"registry-mirrors": ["https://mirror.gcr.io"]}' /etc/docker/daemon.json | sudo tee /etc/docker/daemon.json.tmp >/dev/null
+                      sudo mv /etc/docker/daemon.json.tmp /etc/docker/daemon.json
+                  else
+                      echo '{ "registry-mirrors": ["https://mirror.gcr.io"] }' | sudo tee /etc/docker/daemon.json >/dev/null
+                  fi
+                  sudo systemctl restart docker
+                  for i in $(seq 1 15); do docker info >/dev/null 2>&1 && break; sleep 1; done
+
+            - name: Start wp-env
+              uses: nick-fields/retry@v3
+              with:
+                  timeout_minutes: 8
+                  max_attempts: 3
+                  retry_on: error
+                  command: cd tests/pw && npm run start:env
+
+            - name: 🧪 Run PHPUnit
+              working-directory: tests/pw
+              run: npm run test:php
+
     # ── REST/API suite (single runner). ────────────────────────────────────────
     api_tests:
         name: api tests

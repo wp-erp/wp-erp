@@ -32,7 +32,8 @@
         "tareq1988/wp-php-cs-fixer": "dev-master",
         "phpcompatibility/phpcompatibility-wp": "^2.1",
         "staabm/annotate-pull-request-from-checkstyle": "^1.8",
-        "phpcompatibility/phpcompatibility-all": "^1.1"
+        "phpcompatibility/phpcompatibility-all": "^1.1",
+        "yoast/phpunit-polyfills": "^2.0 || ^3.0 || ^4.0"
     },
     "repositories": [
         {
