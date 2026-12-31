@@ -147,9 +147,26 @@ class AuditLog {
 	 *
 	 * @return array<string, mixed>
 	 */
-	private function redact( array $arguments ): array {
+	private function redact( array $arguments, int $depth = 0 ): array {
+		$kept = 0;
+
 		foreach ( $arguments as $key => $value ) {
-			if ( is_string( $value ) && strlen( $value ) > 300 ) {
+			// A caller chooses how much it sends. The log keeps a bounded
+			// summary: fifty entries a level, three levels deep.
+			if ( ++$kept > 50 ) {
+				unset( $arguments[ $key ] );
+				continue;
+			}
+
+			// Secrets and pay figures have no place in a second table
+			if ( is_string( $key ) && preg_match( '/pass|secret|token|salary|pay_rate|amount|bank|ssn|national_id/i', $key ) ) {
+				$arguments[ $key ] = '[redacted]';
+				continue;
+			}
+
+			if ( is_array( $value ) ) {
+				$arguments[ $key ] = $depth >= 2 ? '[…]' : $this->redact( $value, $depth + 1 );
+			} elseif ( is_string( $value ) && strlen( $value ) > 300 ) {
 				$arguments[ $key ] = substr( $value, 0, 300 ) . '…';
 			}
 		}

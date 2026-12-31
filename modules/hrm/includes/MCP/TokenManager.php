@@ -49,6 +49,13 @@ class TokenManager {
 	const GRANT_TTL = HOUR_IN_SECONDS;
 
 	/**
+	 * Seconds a refresh token stays usable after it was issued. Each renewal
+	 * issues a new one, so an app in regular use never reaches this; an app
+	 * left idle for this long has to sign in again.
+	 */
+	const REFRESH_TTL = 60 * DAY_IN_SECONDS;
+
+	/**
 	 * The tokens table.
 	 *
 	 * @return string
@@ -135,12 +142,13 @@ class TokenManager {
 		$wpdb->update(
 			self::table(),
 			[
-				'client_id'    => $client_id,
-				'refresh_hash' => self::hash( $refresh ),
-				'expires_at'   => gmdate( 'Y-m-d H:i:s', time() + self::GRANT_TTL ),
+				'client_id'          => $client_id,
+				'refresh_hash'       => self::hash( $refresh ),
+				'expires_at'         => gmdate( 'Y-m-d H:i:s', time() + self::GRANT_TTL ),
+				'refresh_expires_at' => gmdate( 'Y-m-d H:i:s', time() + self::REFRESH_TTL ),
 			],
 			[ 'id' => $created['id'] ],
-			[ '%s', '%s', '%s' ],
+			[ '%s', '%s', '%s', '%s' ],
 			[ '%d' ]
 		);
 
@@ -170,15 +178,37 @@ class TokenManager {
 		}
 
 		$table = self::table();
+		$hash  = self::hash( $refresh_token );
 		$row   = $wpdb->get_row(
 			$wpdb->prepare(
-				"SELECT * FROM {$table} WHERE refresh_hash = %s AND client_id = %s AND revoked_at IS NULL", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-				self::hash( $refresh_token ),
-				$client_id
+				"SELECT * FROM {$table} WHERE refresh_hash = %s AND client_id = %s AND revoked_at IS NULL
+				AND ( refresh_expires_at IS NULL OR refresh_expires_at > %s )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$hash,
+				$client_id,
+				gmdate( 'Y-m-d H:i:s' )
 			)
 		);
 
-		if ( ! $row || ! Access::can_connect( (int) $row->user_id ) ) {
+		if ( ! $row ) {
+			// A refresh token that was already exchanged is being presented
+			// again. Either the app or a thief holds a copy it should not
+			// have, and there is no telling which, so the grant ends here.
+			$replayed = $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT id FROM {$table} WHERE prev_refresh_hash = %s AND client_id = %s AND revoked_at IS NULL", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+					$hash,
+					$client_id
+				)
+			);
+
+			if ( $replayed ) {
+				$this->revoke( (int) $replayed );
+			}
+
+			return null;
+		}
+
+		if ( ! Access::can_connect( (int) $row->user_id ) ) {
 			return null;
 		}
 
@@ -190,15 +220,17 @@ class TokenManager {
 		$updated = $wpdb->update(
 			$table,
 			[
-				'token_hash'   => self::hash( $token ),
-				'refresh_hash' => self::hash( $refresh ),
-				'expires_at'   => gmdate( 'Y-m-d H:i:s', time() + self::GRANT_TTL ),
+				'token_hash'         => self::hash( $token ),
+				'refresh_hash'       => self::hash( $refresh ),
+				'prev_refresh_hash'  => (string) $row->refresh_hash,
+				'expires_at'         => gmdate( 'Y-m-d H:i:s', time() + self::GRANT_TTL ),
+				'refresh_expires_at' => gmdate( 'Y-m-d H:i:s', time() + self::REFRESH_TTL ),
 			],
 			[
 				'id'           => (int) $row->id,
 				'refresh_hash' => (string) $row->refresh_hash,
 			],
-			[ '%s', '%s', '%s' ],
+			[ '%s', '%s', '%s', '%s', '%s' ],
 			[ '%d', '%s' ]
 		);
 
@@ -344,6 +376,56 @@ class TokenManager {
 			[ 'id' => $token_id ],
 			[ '%s' ],
 			[ '%d' ]
+		);
+	}
+
+	/**
+	 * Revoke every live token of one user.
+	 *
+	 * @param int $user_id The user.
+	 *
+	 * @return void
+	 */
+	public function revoke_all_for_user( int $user_id ): void {
+		global $wpdb;
+
+		if ( $user_id <= 0 ) {
+			return;
+		}
+
+		$table = self::table();
+
+		$wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$table} SET revoked_at = %s WHERE user_id = %d AND revoked_at IS NULL", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				current_time( 'mysql', true ),
+				$user_id
+			)
+		);
+	}
+
+	/**
+	 * Drop grants nobody can use any more.
+	 *
+	 * A signed-in app's row whose refresh token ran out can never be renewed,
+	 * and a row revoked long ago is only history. Rows are kept for ninety
+	 * days after that so the audit log can still name the token.
+	 *
+	 * @return void
+	 */
+	public function prune(): void {
+		global $wpdb;
+
+		$table  = self::table();
+		$cutoff = gmdate( 'Y-m-d H:i:s', time() - 90 * DAY_IN_SECONDS );
+
+		$wpdb->query(
+			$wpdb->prepare(
+				"DELETE FROM {$table} WHERE ( revoked_at IS NOT NULL AND revoked_at < %s )
+				OR ( refresh_expires_at IS NOT NULL AND refresh_expires_at < %s )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$cutoff,
+				$cutoff
+			)
 		);
 	}
 

@@ -349,6 +349,10 @@ class Transport {
 	private function authenticate( WP_REST_Request $request ) {
 		$header = (string) $request->get_header( 'authorization' );
 
+		if ( ! OAuth::is_secure_enough() ) {
+			return $this->unauthorized( __( 'This site does not use https, so access tokens are not accepted.', 'erp' ) );
+		}
+
 		if ( ! preg_match( '/^Bearer\s+(\S+)$/i', trim( $header ), $matches ) ) {
 			return $this->unauthorized( __( 'A bearer token is required.', 'erp' ) );
 		}

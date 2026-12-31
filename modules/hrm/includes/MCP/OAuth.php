@@ -62,7 +62,17 @@ class OAuth {
 	/**
 	 * Days an unused client registration is kept.
 	 */
-	const STALE_CLIENT_DAYS = 30;
+	const STALE_CLIENT_DAYS = 2;
+
+	/**
+	 * How many registrations that never led to a connection are kept at once.
+	 */
+	const MAX_UNUSED_CLIENTS = 500;
+
+	/**
+	 * Largest registration request accepted, in bytes.
+	 */
+	const MAX_REGISTRATION_BYTES = 8192;
 
 	/**
 	 * The token issuer.
@@ -382,6 +392,10 @@ class OAuth {
 
 		set_transient( $throttle, $attempts + 1, HOUR_IN_SECONDS );
 
+		if ( strlen( (string) $request->get_body() ) > self::MAX_REGISTRATION_BYTES ) {
+			return $this->oauth_error( 'invalid_client_metadata', 'The registration request is too large.' );
+		}
+
 		$body = json_decode( $request->get_body(), true );
 		$uris = is_array( $body ) && isset( $body['redirect_uris'] ) && is_array( $body['redirect_uris'] ) ? array_values( $body['redirect_uris'] ) : [];
 
@@ -397,6 +411,8 @@ class OAuth {
 
 		$name = isset( $body['client_name'] ) && is_string( $body['client_name'] ) ? sanitize_text_field( $body['client_name'] ) : '';
 		$name = '' === $name ? __( 'AI app', 'erp' ) : mb_substr( $name, 0, 100 );
+
+		self::evict_unused_clients();
 
 		$client_id = self::CLIENT_PREFIX . bin2hex( random_bytes( 16 ) );
 		$inserted  = $wpdb->insert(
@@ -440,6 +456,10 @@ class OAuth {
 	public function handle_token( WP_REST_Request $request ): WP_REST_Response {
 		if ( ! Settings::get()['enabled'] ) {
 			return $this->oauth_error( 'not_found', 'The MCP server is not enabled on this site.', 404 );
+		}
+
+		if ( ! self::is_secure_enough() ) {
+			return $this->oauth_error( 'invalid_request', 'This site does not use https, so it cannot issue tokens.', 400 );
 		}
 
 		$client_id = (string) $request->get_param( 'client_id' );
@@ -495,6 +515,70 @@ class OAuth {
 	}
 
 	/**
+	 * Keep the number of never-used registrations bounded.
+	 *
+	 * Registration is open to anyone, and the per-address limit does not stop
+	 * a crowd of addresses. Past the ceiling the oldest unused registrations
+	 * make room, so the table cannot grow without end and a real app can
+	 * still register.
+	 *
+	 * @return void
+	 */
+	private static function evict_unused_clients(): void {
+		global $wpdb;
+
+		$clients = self::table();
+		$tokens  = TokenManager::table();
+
+		$unused = (int) $wpdb->get_var(
+			"SELECT COUNT(*) FROM {$clients} c LEFT JOIN {$tokens} t ON t.client_id = c.client_id WHERE t.id IS NULL" // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		);
+
+		if ( $unused < self::MAX_UNUSED_CLIENTS ) {
+			return;
+		}
+
+		$ids = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT c.id FROM {$clients} c LEFT JOIN {$tokens} t ON t.client_id = c.client_id
+				WHERE t.id IS NULL ORDER BY c.created_at ASC, c.id ASC LIMIT %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$unused - self::MAX_UNUSED_CLIENTS + 1
+			)
+		);
+
+		if ( $ids ) {
+			$wpdb->query( "DELETE FROM {$clients} WHERE id IN (" . implode( ',', array_map( 'absint', $ids ) ) . ')' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		}
+	}
+
+	/**
+	 * Whether this site may hand out and accept tokens over the connection in use.
+	 *
+	 * Codes and tokens are bearer secrets: on plain http anyone on the path
+	 * can read and replay them. A development site on the local machine is
+	 * let through, and a site that knows better can filter the answer.
+	 *
+	 * @return bool
+	 */
+	public static function is_secure_enough(): bool {
+		$host   = strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+		$secure = is_ssl() || 'https' === wp_parse_url( home_url(), PHP_URL_SCHEME );
+
+		if ( ! $secure ) {
+			$secure = in_array( $host, [ 'localhost', '127.0.0.1', '[::1]' ], true )
+				|| (bool) preg_match( '/\.(local|localhost|test|example|invalid)$/', $host );
+		}
+
+		/**
+		 * Filter whether MCP sign-in and token use is allowed on this connection.
+		 *
+		 * @param bool   $secure Whether the connection is https or a local development host.
+		 * @param string $host   The site's host name.
+		 */
+		return (bool) apply_filters( 'erp_hr_mcp_is_secure_enough', $secure, $host );
+	}
+
+	/**
 	 * Drop registrations that never led to a connection.
 	 *
 	 * @return void
@@ -522,7 +606,7 @@ class OAuth {
 	 * @return bool
 	 */
 	private static function is_acceptable_redirect( string $uri ): bool {
-		if ( strlen( $uri ) > 2000 || preg_match( '/[\s<>"\']/', $uri ) ) {
+		if ( strlen( $uri ) > 1000 || preg_match( '/[\s<>"\']/', $uri ) ) {
 			return false;
 		}
 
