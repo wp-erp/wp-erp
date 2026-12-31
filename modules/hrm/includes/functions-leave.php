@@ -3393,7 +3393,19 @@ function erp_hr_save_leave_attachment( $request_id, $request, $leaves ) {
 
     $uploader = new \WeDevs\ERP\Uploader();
 
-    for ( $i = 0; $i < count( $file_names ); ++ $i ) {
+    /**
+     * Filters how many documents one leave request may carry.
+     *
+     * @param int $max Default 5.
+     */
+    $max_files = max( 1, (int) apply_filters( 'erp_hr_leave_max_attachments', 5 ) );
+    $max_bytes = wp_max_upload_size();
+
+    for ( $i = 0; $i < min( count( $file_names ), $max_files ); ++ $i ) {
+        if ( $max_bytes && (int) $file_sizes[ $i ] > $max_bytes ) {
+            continue;
+        }
+
         $fileinfo = wp_check_filetype_and_ext( $file_tmp_names[ $i ], $file_names[ $i ] );
 
         if ( ! $fileinfo['ext'] || ! $fileinfo['type'] || 0 !== (int) $file_errors[ $i ] ) {

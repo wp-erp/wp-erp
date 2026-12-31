@@ -37,6 +37,59 @@ function erp_acct_store_attachment( $file ) {
 }
 
 /**
+ * Check that a voucher is of the kind a route works on, and may still be changed
+ *
+ * The edit and void routes take a voucher number. Without this, the void
+ * route of one document type removed the ledger entries of any other type,
+ * and a voided document could be edited back into the books.
+ *
+ * @param int      $voucher_no
+ * @param string[] $types  Voucher types the route is for
+ * @param string   $action 'edit' or 'void'
+ *
+ * @return true|WP_Error
+ */
+function erp_acct_guard_voucher( $voucher_no, $types, $action = 'edit' ) {
+    global $wpdb;
+
+    $voucher_no = absint( $voucher_no );
+    $type       = erp_acct_get_transaction_type( $voucher_no );
+
+    if ( empty( $type ) || ! in_array( $type, (array) $types, true ) ) {
+        return new WP_Error( 'rest_trn_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
+    }
+
+    $tables = [
+        'invoice'              => 'erp_acct_invoices',
+        'payment'              => 'erp_acct_invoice_receipts',
+        'return_payment'       => 'erp_acct_invoice_receipts',
+        'bill'                 => 'erp_acct_bills',
+        'pay_bill'             => 'erp_acct_pay_bill',
+        'expense'              => 'erp_acct_expenses',
+        'check'                => 'erp_acct_expenses',
+        'purchase'             => 'erp_acct_purchase',
+        'pay_purchase'         => 'erp_acct_pay_purchase',
+        'receive_pay_purchase' => 'erp_acct_pay_purchase',
+    ];
+
+    if ( isset( $tables[ $type ] ) ) {
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name comes from the fixed list above.
+        $status = (int) $wpdb->get_var( $wpdb->prepare( "SELECT status FROM {$wpdb->prefix}{$tables[ $type ]} WHERE voucher_no = %d", $voucher_no ) );
+
+        // 8 is "void"
+        if ( 8 === $status ) {
+            return new WP_Error(
+                'rest_trn_void',
+                'void' === $action ? __( 'This transaction is already void.', 'erp' ) : __( 'A void transaction cannot be edited.', 'erp' ),
+                [ 'status' => 400 ]
+            );
+        }
+    }
+
+    return true;
+}
+
+/**
  * Keep only attachment links that are plain http(s) URLs
  *
  * The list comes back from the browser and each entry is later printed as a

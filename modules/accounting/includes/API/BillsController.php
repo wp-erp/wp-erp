@@ -250,6 +250,12 @@ class BillsController extends \WeDevs\ERP\API\REST_Controller {
             return new WP_Error( 'rest_bill_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
         }
 
+        $guard = erp_acct_guard_voucher( $id, [ 'bill' ], 'edit' );
+
+        if ( is_wp_error( $guard ) ) {
+            return $guard;
+        }
+
         $can_edit = erp_acct_check_voucher_edit_state( $id );
 
         if ( ! $can_edit ) {
@@ -299,6 +305,12 @@ class BillsController extends \WeDevs\ERP\API\REST_Controller {
 
         if ( empty( $id ) ) {
             return new WP_Error( 'rest_bill_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
+        }
+
+        $guard = erp_acct_guard_voucher( $id, [ 'bill' ], 'void' );
+
+        if ( is_wp_error( $guard ) ) {
+            return $guard;
         }
 
         $result = erp_acct_void_bill( $id );

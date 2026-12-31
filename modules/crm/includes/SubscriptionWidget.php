@@ -138,12 +138,12 @@ class SubscriptionWidget extends \WP_Widget {
 
         $instance['title']            = sanitize_text_field( $new_instance['title'] );
         $instance['description']      = sanitize_text_field( $new_instance['description'] );
-        $instance['contact_groups']   = ! empty( $new_instance['contact_groups'] ) ? $new_instance['contact_groups'] : [];
-        $instance['life_stage']       = ! empty( $new_instance['life_stage'] ) ? $new_instance['life_stage'] : 'subscriber';
-        $instance['show_name_fields'] = ! empty( $new_instance['show_name_fields'] ) ? $new_instance['show_name_fields'] : 'no';
+        $instance['contact_groups']   = ! empty( $new_instance['contact_groups'] ) ? array_values( array_filter( array_map( 'absint', (array) $new_instance['contact_groups'] ) ) ) : [];
+        $instance['life_stage']       = ! empty( $new_instance['life_stage'] ) ? sanitize_key( $new_instance['life_stage'] ) : 'subscriber';
+        $instance['show_name_fields'] = ! empty( $new_instance['show_name_fields'] ) ? sanitize_key( $new_instance['show_name_fields'] ) : 'no';
         $instance['button_label']     = sanitize_text_field( $new_instance['button_label'] );
 
-        return $new_instance;
+        return $instance;
     }
 
     /**

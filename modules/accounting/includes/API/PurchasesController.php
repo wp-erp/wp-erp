@@ -285,6 +285,12 @@ class PurchasesController extends \WeDevs\ERP\API\REST_Controller {
             return new WP_Error( 'rest_purchase_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
         }
 
+        $guard = erp_acct_guard_voucher( $id, [ 'purchase' ], 'edit' );
+
+        if ( is_wp_error( $guard ) ) {
+            return $guard;
+        }
+
         $can_edit = erp_acct_check_voucher_edit_state( $id );
 
         if ( ! $can_edit ) {
@@ -335,6 +341,12 @@ class PurchasesController extends \WeDevs\ERP\API\REST_Controller {
 
         if ( empty( $id ) ) {
             return new WP_Error( 'rest_purchase_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
+        }
+
+        $guard = erp_acct_guard_voucher( $id, [ 'purchase' ], 'void' );
+
+        if ( is_wp_error( $guard ) ) {
+            return $guard;
         }
 
         erp_acct_void_purchase( $id );

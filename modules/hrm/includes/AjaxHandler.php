@@ -1703,10 +1703,10 @@ class AjaxHandler {
 		$department_lead_id = erp_hr_get_department_lead_by_user( $user_id );
 
 		// Check permission
-		if ( ! current_user_can( 'erp_delete_review', $user_id )
-			&&
-			( get_current_user_id() !== $department_lead_id )
-		) {
+		// A department lead may remove reviews of their team, never their own.
+		$is_lead_of_other = get_current_user_id() === (int) $department_lead_id && get_current_user_id() !== $user_id;
+
+		if ( ! current_user_can( 'erp_delete_review', $user_id ) && ! $is_lead_of_other ) {
 			$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
 		}
 

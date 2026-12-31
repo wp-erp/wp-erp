@@ -218,6 +218,12 @@ class PayBillsController extends \WeDevs\ERP\API\REST_Controller {
             return new WP_Error( 'rest_pay_bill_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
         }
 
+        $guard = erp_acct_guard_voucher( $id, [ 'pay_bill' ], 'edit' );
+
+        if ( is_wp_error( $guard ) ) {
+            return $guard;
+        }
+
         $pay_bill_data = $this->prepare_item_for_database( $request );
 
         $items      = $request['bill_details'];
@@ -261,6 +267,12 @@ class PayBillsController extends \WeDevs\ERP\API\REST_Controller {
 
         if ( empty( $id ) ) {
             return new WP_Error( 'rest_pay_bill_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
+        }
+
+        $guard = erp_acct_guard_voucher( $id, [ 'pay_bill' ], 'void' );
+
+        if ( is_wp_error( $guard ) ) {
+            return $guard;
         }
 
         $old_data = erp_acct_get_pay_bill( $id );

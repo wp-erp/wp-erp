@@ -222,6 +222,16 @@ class BankAccountsController extends \WeDevs\ERP\API\REST_Controller {
         if ( empty( $item['from_account_id'] ) || empty( $item['to_account_id'] ) ) {
             return new WP_Error( 'rest_transfer_invalid_accounts', __( 'Both accounts should be present.', 'erp' ), [ 'status' => 400 ] );
         }
+
+        if ( (int) $item['from_account_id'] === (int) $item['to_account_id'] ) {
+            return new WP_Error( 'rest_transfer_invalid_accounts', __( 'Choose two different accounts.', 'erp' ), [ 'status' => 400 ] );
+        }
+
+        // A negative amount would move money the other way round.
+        if ( (float) $item['amount'] <= 0 ) {
+            return new WP_Error( 'rest_transfer_invalid_amount', __( 'Transfer amount must be greater than zero.', 'erp' ), [ 'status' => 400 ] );
+        }
+
         $args               = [];
         $args['start_date'] = gmdate( 'Y-m-d' );
 

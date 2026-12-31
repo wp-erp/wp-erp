@@ -353,9 +353,22 @@ class LedgersAccountsController extends \WeDevs\ERP\API\REST_Controller {
 
         $item = erp_acct_get_ledger( $id );
 
+        if ( empty( $item ) ) {
+            return new WP_Error( 'rest_ledger_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
+        }
+
+        // Built-in accounts, and accounts with entries posted to them, hold
+        // the books together. Removing one would orphan those entries.
+        $is_system   = ! empty( $item->system );
+        $has_entries = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}erp_acct_ledger_details WHERE ledger_id = %d", $id ) );
+
+        if ( $is_system || $has_entries ) {
+            return new WP_Error( 'rest_ledger_in_use', __( 'This account is in use and cannot be deleted.', 'erp' ), [ 'status' => 400 ] );
+        }
+
         $wpdb->delete( "{$wpdb->prefix}erp_acct_ledgers", [ 'id' => $id ] );
 
-        $this->add_log( $item, 'delete' );
+        $this->add_log( (array) $item, 'delete' );
 
         return new WP_REST_Response( true, 204 );
     }
@@ -553,7 +566,7 @@ class LedgersAccountsController extends \WeDevs\ERP\API\REST_Controller {
                 'sub_component' => __( 'Ledger Account', 'erp' ),
                 'old_value'     => isset( $changes['old_value'] ) ? $changes['old_value'] : '',
                 'new_value'     => isset( $changes['new_value'] ) ? $changes['new_value'] : '',
-                'message'       => sprintf( __( 'A ledger account named %1$s has been %2$s for %3$s', 'erp' ), $data['name'], $operation, erp_acct_get_people_name_by_people_id( $data['people_id'] ) ),
+                'message'       => sprintf( __( 'A ledger account named %1$s has been %2$s for %3$s', 'erp' ), $data['name'], $operation, erp_acct_get_people_name_by_people_id( isset( $data['people_id'] ) ? $data['people_id'] : 0 ) ),
                 'changetype'    => $action,
                 'created_by'    => get_current_user_id(),
             ]

@@ -72,7 +72,7 @@ $trashed      = erp_is_people_trashed( $customer->id );
                                         <?php $social_field_data = $customer->get_meta( $social_key, true ); ?>
 
                                         <?php if ( ! empty( $social_field_data ) ) { ?>
-                                            <li><a href="<?php echo esc_url_raw( $social_field_data ); ?>"><?php echo wp_kses_post( $social_value['icon'] ); ?></a></li>
+                                            <li><a href="<?php echo esc_url( $social_field_data ); ?>"><?php echo wp_kses_post( $social_value['icon'] ); ?></a></li>
                                         <?php } ?>
                                     <?php } ?>
 
