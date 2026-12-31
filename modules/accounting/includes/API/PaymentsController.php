@@ -87,7 +87,7 @@ class PaymentsController extends \WeDevs\ERP\API\REST_Controller {
                     'callback'            => [ $this, 'void_payment' ],
                     'args'                => [],
                     'permission_callback' => function ( $request ) {
-                        return current_user_can( 'erp_ac_create_sales_payment' );
+                        return current_user_can( 'erp_ac_publish_sales_payment' );
                     },
                 ],
             ]

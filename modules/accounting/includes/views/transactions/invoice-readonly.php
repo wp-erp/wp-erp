@@ -167,8 +167,16 @@ $transaction = erp_acct_get_transaction( $transaction_id );
                     <h4><?php esc_html_e( 'Attachments', 'erp' ); ?></h4>
 
                     <?php foreach ( $transaction['attachments'] as $attachment ): ?>
-                        <a target="_blank" href="<?php echo esc_attr( $attachment ); ?>">
-                            <?php echo esc_attr( $attachment ); ?>
+                        <?php
+                        // esc_url() drops javascript: and other non-http schemes
+                        $attachment_url = is_string( $attachment ) ? esc_url( $attachment, [ 'http', 'https' ] ) : '';
+
+                        if ( '' === $attachment_url ) {
+                            continue;
+                        }
+                        ?>
+                        <a target="_blank" rel="noopener noreferrer" href="<?php echo $attachment_url; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>">
+                            <?php echo esc_html( $attachment ); ?>
                         </a>
                         <br>
                     <?php endforeach; ?>

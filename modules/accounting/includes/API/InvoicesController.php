@@ -88,7 +88,7 @@ class InvoicesController extends REST_Controller {
                     'callback'            => [ $this, 'void_invoice' ],
                     'args'                => $this->get_collection_params(),
                     'permission_callback' => function ( $request ) {
-                        return current_user_can( 'erp_ac_create_sales_invoice' );
+                        return current_user_can( 'erp_ac_publish_sales_invoice' );
                     },
                 ],
             ]

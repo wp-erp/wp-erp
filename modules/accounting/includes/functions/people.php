@@ -92,6 +92,39 @@ function erp_acct_add_employee_as_people( $data, $update = false ) {
 }
 
 /**
+ * Get a people record, but only when it carries the given accounting type
+ *
+ * The customer and vendor routes take a bare people id. Without this check
+ * the same id space also reaches CRM contacts, companies and employees.
+ *
+ * @param int          $id    People id
+ * @param string|array $types One type, or a list of accepted types
+ *
+ * @return object|false
+ */
+function erp_acct_get_people_of_type( $id, $types ) {
+    $id = absint( $id );
+
+    if ( ! $id ) {
+        return false;
+    }
+
+    $people = erp_get_people( $id );
+
+    if ( ! $people || is_wp_error( $people ) || empty( $people->id ) ) {
+        return false;
+    }
+
+    $own_types = isset( $people->types ) ? (array) $people->types : [];
+
+    if ( ! array_intersect( (array) $types, $own_types ) ) {
+        return false;
+    }
+
+    return $people;
+}
+
+/**
  * Inserts accounting people
  *
  * @since 1.8.5
@@ -106,6 +139,12 @@ function erp_acct_insert_people( $args ) {
     // this $email belongs to nobody
     if ( ! $people ) {
         return erp_insert_people( $args );
+    }
+
+    // An update names its record by id. If the email belongs to someone else,
+    // merging would copy that person's user link and owner onto this record.
+    if ( ! empty( $args['id'] ) && (int) $people->id !== (int) $args['id'] ) {
+        return new WP_Error( 'email-exists', __( 'This email address is already used by another record.', 'erp' ), [ 'status' => 400 ] );
     }
 
     foreach ( $args as $key => $value ) {

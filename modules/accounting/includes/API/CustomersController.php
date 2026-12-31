@@ -187,10 +187,10 @@ class CustomersController extends \WeDevs\ERP\API\REST_Controller {
                 $include_params = explode( ',', str_replace( ' ', '', $request['include'] ) );
 
                 if ( in_array( 'owner', $include_params, true ) ) {
-                    $customer_owner_id = ( $item->user_id ) ? get_user_meta( $item->user_id, 'contact_owner', true ) : erp_people_get_meta( $item->id, 'contact_owner', true );
+                    $customer_owner_id = ! empty( $item['user_id'] ) ? get_user_meta( $item['user_id'], 'contact_owner', true ) : erp_people_get_meta( $item['id'], 'contact_owner', true );
 
-                    $item->owner       = $this->get_user( $customer_owner_id );
-                    $additional_fields = [ 'owner' => $item->owner ];
+                    $item['owner']       = $this->get_user( $customer_owner_id );
+                    $additional_fields = [ 'owner' => $item['owner'] ];
                 }
             }
 
@@ -215,8 +215,8 @@ class CustomersController extends \WeDevs\ERP\API\REST_Controller {
      */
     public function get_customer( $request ) {
         $id   = (int) $request['id'];
-        $item = erp_get_people( $id );
-        $item = (array) $item;
+        $item = erp_acct_get_people_of_type( $id, 'customer' );
+        $item = $item ? (array) $item : [];
 
         if ( empty( $id ) || empty( $item['id'] ) ) {
             return new WP_Error( 'rest_customer_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
@@ -233,10 +233,10 @@ class CustomersController extends \WeDevs\ERP\API\REST_Controller {
             $include_params = explode( ',', str_replace( ' ', '', $request['include'] ) );
 
             if ( in_array( 'owner', $include_params, true ) ) {
-                $customer_owner_id = ( $item->user_id ) ? get_user_meta( $item->user_id, 'contact_owner', true ) : erp_people_get_meta( $item->id, 'contact_owner', true );
+                $customer_owner_id = ! empty( $item['user_id'] ) ? get_user_meta( $item['user_id'], 'contact_owner', true ) : erp_people_get_meta( $item['id'], 'contact_owner', true );
 
-                $item->owner       = $this->get_user( $customer_owner_id );
-                $additional_fields = [ 'owner' => $item->owner ];
+                $item['owner']       = $this->get_user( $customer_owner_id );
+                $additional_fields = [ 'owner' => $item['owner'] ];
             }
         }
 
@@ -290,7 +290,7 @@ class CustomersController extends \WeDevs\ERP\API\REST_Controller {
     public function update_customer( $request ) {
         $id = (int) $request['id'];
 
-        $item = erp_get_people( $id );
+        $item = erp_acct_get_people_of_type( $id, 'customer' );
 
         if ( ! $item ) {
             return new WP_Error( 'rest_customer_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 400 ] );
@@ -299,6 +299,10 @@ class CustomersController extends \WeDevs\ERP\API\REST_Controller {
         $item = $this->prepare_item_for_database( $request );
 
         $id = erp_acct_insert_people( $item );
+
+        if ( is_wp_error( $id ) ) {
+            return $id;
+        }
 
         $customer       = (array) erp_get_people( $id );
         $customer['id'] = $id;
@@ -324,6 +328,10 @@ class CustomersController extends \WeDevs\ERP\API\REST_Controller {
      */
     public function delete_customer( $request ) {
         $id = (int) $request['id'];
+
+        if ( ! erp_acct_get_people_of_type( $id, 'customer' ) ) {
+            return new WP_Error( 'rest_customer_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
+        }
 
         $exist = erp_acct_check_associated_tranasaction( $id );
 
@@ -360,8 +368,20 @@ class CustomersController extends \WeDevs\ERP\API\REST_Controller {
     public function bulk_delete_customers( $request ) {
         $ids = (string) $request['ids'];
 
+        // Keep only ids that really are customers
+        $ids = array_filter(
+            array_map( 'absint', explode( ',', $ids ) ),
+            function ( $id ) {
+                return (bool) erp_acct_get_people_of_type( $id, 'customer' );
+            }
+        );
+
+        if ( empty( $ids ) ) {
+            return new WP_Error( 'rest_customer_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
+        }
+
         $data = [
-            'id'   => explode( ',', $ids ),
+            'id'   => array_values( $ids ),
             'hard' => true,
             'type' => 'customer',
         ];

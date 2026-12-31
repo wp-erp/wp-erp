@@ -60,7 +60,7 @@ class BankAccountsController extends \WeDevs\ERP\API\REST_Controller {
                     'methods'             => WP_REST_Server::DELETABLE,
                     'callback'            => [ $this, 'delete_account' ],
                     'permission_callback' => function ( $request ) {
-                        return current_user_can( 'erp_ac_create_bank_transfer' );
+                        return current_user_can( 'erp_ac_delete_account' );
                     },
                 ],
             ]

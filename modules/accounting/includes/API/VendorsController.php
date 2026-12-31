@@ -129,7 +129,7 @@ class VendorsController extends \WeDevs\ERP\API\REST_Controller {
                     'callback'            => [ $this, 'filter_transactions' ],
                     'args'                => $this->get_collection_params(),
                     'permission_callback' => function ( $request ) {
-                        return current_user_can( 'erp_ac_view_customer' );
+                        return current_user_can( 'erp_ac_view_vendor' );
                     },
                 ],
             ]
@@ -144,7 +144,7 @@ class VendorsController extends \WeDevs\ERP\API\REST_Controller {
                     'callback'            => [ $this, 'get_vendor_products' ],
                     'args'                => $this->get_collection_params(),
                     'permission_callback' => function ( $request ) {
-                        return current_user_can( 'erp_ac_view_customer' );
+                        return current_user_can( 'erp_ac_view_vendor' );
                     },
                 ],
             ]
@@ -188,10 +188,10 @@ class VendorsController extends \WeDevs\ERP\API\REST_Controller {
                 $include_params = explode( ',', str_replace( ' ', '', $request['include'] ) );
 
                 if ( in_array( 'owner', $include_params, true ) ) {
-                    $vendor_owner_id = ( $item->user_id ) ? get_user_meta( $item->user_id, 'contact_owner', true ) : erp_people_get_meta( $item->id, 'contact_owner', true );
+                    $vendor_owner_id = ! empty( $item['user_id'] ) ? get_user_meta( $item['user_id'], 'contact_owner', true ) : erp_people_get_meta( $item['id'], 'contact_owner', true );
 
-                    $item->owner       = $this->get_user( $vendor_owner_id );
-                    $additional_fields = [ 'owner' => $item->owner ];
+                    $item['owner']       = $this->get_user( $vendor_owner_id );
+                    $additional_fields = [ 'owner' => $item['owner'] ];
                 }
             }
 
@@ -215,8 +215,8 @@ class VendorsController extends \WeDevs\ERP\API\REST_Controller {
      */
     public function get_vendor( $request ) {
         $id   = (int) $request['id'];
-        $item = erp_get_people( $id );
-        $item = (array) $item;
+        $item = erp_acct_get_people_of_type( $id, 'vendor' );
+        $item = $item ? (array) $item : [];
 
         if ( empty( $id ) || empty( $item['id'] ) ) {
             return new WP_Error( 'rest_vendor_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
@@ -233,10 +233,10 @@ class VendorsController extends \WeDevs\ERP\API\REST_Controller {
             $include_params = explode( ',', str_replace( ' ', '', $request['include'] ) );
 
             if ( in_array( 'owner', $include_params, true ) ) {
-                $vendor_owner_id = ( $item->user_id ) ? get_user_meta( $item->user_id, 'contact_owner', true ) : erp_people_get_meta( $item->id, 'contact_owner', true );
+                $vendor_owner_id = ! empty( $item['user_id'] ) ? get_user_meta( $item['user_id'], 'contact_owner', true ) : erp_people_get_meta( $item['id'], 'contact_owner', true );
 
-                $item->owner       = $this->get_user( $vendor_owner_id );
-                $additional_fields = [ 'owner' => $item->owner ];
+                $item['owner']       = $this->get_user( $vendor_owner_id );
+                $additional_fields = [ 'owner' => $item['owner'] ];
             }
         }
 
@@ -291,7 +291,7 @@ class VendorsController extends \WeDevs\ERP\API\REST_Controller {
     public function update_vendor( $request ) {
         $id = (int) $request['id'];
 
-        $item = erp_get_people( $id );
+        $item = erp_acct_get_people_of_type( $id, 'vendor' );
 
         if ( ! $item ) {
             return new WP_Error( 'rest_vendor_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 400 ] );
@@ -302,6 +302,10 @@ class VendorsController extends \WeDevs\ERP\API\REST_Controller {
         $item = $this->prepare_item_for_database( $request );
 
         $id   = erp_acct_insert_people( $item );
+
+        if ( is_wp_error( $id ) ) {
+            return $id;
+        }
 
         $vendor       = (array) erp_get_people( $id );
         $vendor['id'] = $id;
@@ -328,6 +332,10 @@ class VendorsController extends \WeDevs\ERP\API\REST_Controller {
      */
     public function delete_vendor( $request ) {
         $id = (int) $request['id'];
+
+        if ( ! erp_acct_get_people_of_type( $id, 'vendor' ) ) {
+            return new WP_Error( 'rest_vendor_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
+        }
 
         $exist = erp_acct_check_associated_tranasaction( $id );
 
@@ -364,8 +372,20 @@ class VendorsController extends \WeDevs\ERP\API\REST_Controller {
     public function bulk_delete_vendors( $request ) {
         $ids = (string) $request['ids'];
 
+        // Keep only ids that really are vendors
+        $ids = array_filter(
+            array_map( 'absint', explode( ',', $ids ) ),
+            function ( $id ) {
+                return (bool) erp_acct_get_people_of_type( $id, 'vendor' );
+            }
+        );
+
+        if ( empty( $ids ) ) {
+            return new WP_Error( 'rest_vendor_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
+        }
+
         $data = [
-            'id'   => explode( ',', $ids ),
+            'id'   => array_values( $ids ),
             'hard' => true,
             'type' => 'vendor',
         ];
