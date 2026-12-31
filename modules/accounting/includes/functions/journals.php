@@ -52,7 +52,7 @@ function erp_acct_get_all_journals( $args = [] ) {
         }
 
         $sql .= " FROM {$wpdb->prefix}erp_acct_journals AS journal LEFT JOIN {$wpdb->prefix}erp_acct_journal_details AS journal_detail";
-        $sql .= " ON journal.voucher_no = journal_detail.trn_no {$where} GROUP BY journal.voucher_no ORDER BY journal.{$args['orderby']} {$args['order']} {$limit}";
+        $sql .= " ON journal.voucher_no = journal_detail.trn_no {$where} GROUP BY journal.voucher_no ORDER BY journal." . erp_sanitize_sql_column( $args['orderby'], 'id' ) . ' ' . erp_sanitize_sql_order( $args['order'], 'DESC' ) . " {$limit}";
 
         if ( $args['count'] ) {
             $wpdb->get_results( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared

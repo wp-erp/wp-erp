@@ -718,7 +718,8 @@ function erp_crm_get_feed_activity( $args = [] ) {
     $postdata = wp_parse_args( $args, $default );
 
     $last_changed = erp_cache_get_last_changed( 'crm', 'feeds' );
-    $cache_key    = 'erp-feeds-' . md5( serialize( $postdata ) ).": $last_changed";
+    // Agents get a result scoped to their own contacts, so the cache is per user
+    $cache_key    = 'erp-feeds-' . md5( serialize( $postdata ) . '|' . get_current_user_id() ).": $last_changed";
     $feeds        = wp_cache_get( $cache_key, 'erp' );
 
     if ( false === $feeds ) {
@@ -1361,7 +1362,7 @@ function erp_crm_get_subscriber_contact( $args = [] ) {
 
     $args           = wp_parse_args( $args, $defaults );
     $last_changed   = erp_cache_get_last_changed( 'crm', 'contact_group_subscriber' );
-    $cache_key      = 'erp-crm-subscriber-contact-' . md5( serialize( $args ) ).":$last_changed";
+    $cache_key      = 'erp-crm-subscriber-contact-' . md5( serialize( $args ) . '|' . get_current_user_id() ).":$last_changed";
     $items          = wp_cache_get( $cache_key, 'erp' );
 
     if ( false === $items ) {

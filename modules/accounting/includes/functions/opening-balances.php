@@ -43,7 +43,7 @@ function erp_acct_get_all_opening_balances( $args = [] ) {
     }
 
     $sql .= " FROM {$wpdb->prefix}erp_acct_opening_balances AS opening_balance LEFT JOIN {$wpdb->prefix}erp_acct_financial_years AS financial_year";
-    $sql .= " ON opening_balance.financial_year_id = financial_year.id {$where} GROUP BY financial_year.name ORDER BY financial_year.{$args['orderby']} {$args['order']} {$limit}";
+    $sql .= " ON opening_balance.financial_year_id = financial_year.id {$where} GROUP BY financial_year.name ORDER BY financial_year." . erp_sanitize_sql_column( $args['orderby'], 'id' ) . ' ' . erp_sanitize_sql_order( $args['order'], 'DESC' ) . " {$limit}";
 
     if ( $args['count'] ) {
         $wpdb->get_results( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared

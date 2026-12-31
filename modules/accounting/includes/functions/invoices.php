@@ -43,7 +43,7 @@ function erp_acct_get_all_invoices( $args = array() ) {
 	}
 
 	$sql .= " FROM {$wpdb->prefix}erp_acct_invoices AS invoice LEFT JOIN {$wpdb->prefix}erp_acct_ledger_details AS ledger_detail";
-	$sql .= " ON invoice.voucher_no = ledger_detail.trn_no {$where} GROUP BY invoice.voucher_no ORDER BY invoice.{$args['orderby']} {$args['order']} {$limit}";
+	$sql .= " ON invoice.voucher_no = ledger_detail.trn_no {$where} GROUP BY invoice.voucher_no ORDER BY invoice." . erp_sanitize_sql_column( $args['orderby'], 'id' ) . ' ' . erp_sanitize_sql_order( $args['order'], 'DESC' ) . " {$limit}";
 
 	erp_disable_mysql_strict_mode();
 
