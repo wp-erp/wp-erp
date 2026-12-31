@@ -183,6 +183,20 @@ class DashboardController extends RestController {
 			)
 		);
 
+		/**
+		 * Filters whether the viewer gets the company-wide "Who is out" list.
+		 *
+		 * Names and dates only, never the leave type or reason. Return false to
+		 * keep the list to HR managers.
+		 *
+		 * @param bool $show       Default true.
+		 * @param bool $is_manager Whether the viewer is an HR manager.
+		 */
+		if ( ! $is_manager && ! apply_filters( 'erp_hr_v2_dashboard_show_who_is_out', true, $is_manager ) ) {
+			$this_month_leaves = [];
+			$next_month_leaves = [];
+		}
+
 		$on_leave = [];
 		foreach ( $this_month_leaves as $leave ) {
 			$on_leave[] = $this->prepare_on_leave_row( $leave, 'this_month' );

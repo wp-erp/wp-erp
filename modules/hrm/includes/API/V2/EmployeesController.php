@@ -56,11 +56,26 @@ class EmployeesController extends RestController {
 	];
 
 	/**
-	 * Statuses a colleague without `erp_view_employee` may list and open: the
-	 * legacy HR Frontend directory's Active, Terminated, Deceased and Resigned
-	 * tabs. Inactive and trashed records stay HR only.
+	 * Statuses a colleague without `erp_view_employee` may list and open.
+	 *
+	 * Only people currently employed by default: that someone was terminated,
+	 * resigned or died is HR information. A site that wants the legacy HR
+	 * Frontend directory tabs back can add them through the filter; inactive
+	 * and trashed records can never be added.
+	 *
+	 * @return string[]
 	 */
-	private const PEER_STATUSES = [ 'active', 'terminated', 'resigned', 'deceased' ];
+	private function peer_statuses(): array {
+		/**
+		 * Filters the employee statuses visible to colleagues without HR access.
+		 *
+		 * @param string[] $statuses Default `[ 'active' ]`.
+		 */
+		$statuses = (array) apply_filters( 'erp_hr_v2_peer_statuses', [ 'active' ] );
+		$statuses = array_values( array_intersect( $statuses, [ 'active', 'terminated', 'resigned', 'deceased' ] ) );
+
+		return in_array( 'active', $statuses, true ) ? $statuses : array_merge( [ 'active' ], $statuses );
+	}
 
 	/**
 	 * The single-employee keys a colleague receives (not self, no
@@ -472,7 +487,7 @@ class EmployeesController extends RestController {
 			$args['status']     = $status;
 			// Same rule as the list: a non-HR viewer only learns about the
 			// statuses the colleague directory shows.
-			$count              = ( $is_hr || in_array( $status, self::PEER_STATUSES, true ) ) ? (int) erp_hr_get_employees( $args ) : 0;
+			$count              = ( $is_hr || in_array( $status, $this->peer_statuses(), true ) ) ? (int) erp_hr_get_employees( $args ) : 0;
 			$counts[ $status ]  = $count;
 			$total             += $count;
 		}
@@ -835,7 +850,7 @@ class EmployeesController extends RestController {
 		$is_trashed = $has_hr_record && ! empty( $employee->get_erp_user()->deleted_at );
 		if ( get_current_user_id() !== $user_id
 			&& ! current_user_can( 'erp_view_employee' )
-			&& ( $is_trashed || ! in_array( (string) ( $data['status'] ?? '' ), self::PEER_STATUSES, true ) ) ) {
+			&& ( $is_trashed || ! in_array( (string) ( $data['status'] ?? '' ), $this->peer_statuses(), true ) ) ) {
 			return new \WP_Error( 'rest_employee_invalid_id', __( 'Invalid employee id.', 'erp' ), [ 'status' => 404 ] );
 		}
 
@@ -1877,8 +1892,8 @@ class EmployeesController extends RestController {
 		// still carries only the peer fields (`prepare_item_for_response()`).
 		if ( ! current_user_can( 'erp_view_employee' ) ) {
 			if ( 'all' === $status ) {
-				$status = self::PEER_STATUSES;
-			} elseif ( ! in_array( $status, self::PEER_STATUSES, true ) ) {
+				$status = $this->peer_statuses();
+			} elseif ( ! in_array( $status, $this->peer_statuses(), true ) ) {
 				$status = 'active';
 			}
 		}
@@ -2070,6 +2085,9 @@ class EmployeesController extends RestController {
 			&& ! current_user_can( 'erp_edit_employee', $user_id ) ) {
 			$item['phone']    = null;
 			$item['pay_type'] = null;
+			// When and why someone left is HR information.
+			$item['termination_date'] = null;
+			$item['status_date']      = null;
 		}
 
 		// "Switch to" (User Switching) impersonation URL — mirrors the legacy
