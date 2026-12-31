@@ -55,3 +55,38 @@ foreach ($methods as $method) {
     patchReturnType($targetModelFile, $method);
     patchReturnType($targetCollectionFile, $method);
 }
+
+/**
+ * Make the query grammar drop backticks from identifiers.
+ *
+ * The Eloquent bridge runs on the base grammar, which quotes identifiers with
+ * double quotes, and then turns every double quote in the finished query into a
+ * backtick. A backtick inside a column name is therefore never escaped, and a
+ * column name that comes from a request can close the identifier and add SQL.
+ * No column in this plugin has a backtick in its name, so they are removed.
+ */
+function patchIdentifierQuoting($file) {
+    if (! file_exists($file)) {
+        echo "❌ Could not patch identifier quoting: $file not found\n";
+        return;
+    }
+
+    $content  = file_get_contents($file);
+    $original = "return '\"'.str_replace('\"', '\"\"', \$value).'\"';";
+    $patched  = "return '\"'.str_replace(['\"', '`'], ['\"\"', ''], \$value).'\"';";
+
+    if (strpos($content, $patched) !== false) {
+        echo "⚠️ Already patched: identifier quoting\n";
+        return;
+    }
+
+    if (strpos($content, $original) === false) {
+        echo "❌ Could not patch: identifier quoting\n";
+        return;
+    }
+
+    file_put_contents($file, str_replace($original, $patched, $content));
+    echo "✅ Patched: identifier quoting\n";
+}
+
+patchIdentifierQuoting(__DIR__ . '/../vendor/illuminate/database/Grammar.php');

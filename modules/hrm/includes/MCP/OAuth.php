@@ -345,7 +345,14 @@ class OAuth {
 				$this->redirect_back( $params, [ 'error' => 'access_denied' ] );
 			}
 
+			// Never more than the client asked for: a client that requested
+			// read only gets read only, whatever the form posts.
 			$scope = isset( $_POST['token_scope'] ) && 'read' === $_POST['token_scope'] ? 'read' : 'full';
+
+			if ( self::requested_read_only( $params ) ) {
+				$scope = 'read';
+			}
+
 			$code  = bin2hex( random_bytes( 32 ) );
 
 			set_transient(
@@ -487,10 +494,13 @@ class OAuth {
 		$key  = self::code_key( $code );
 		$data = '' === $code ? false : get_transient( $key );
 
-		// A code is good once, whatever happens next.
-		delete_transient( $key );
+		// A code is good once, whatever happens next. Only the request that
+		// actually removed it may use it, so two requests racing with the same
+		// code cannot both be issued tokens.
+		$removed = false !== $data && delete_transient( $key );
 
-		if ( ! is_array( $data )
+		if ( ! $removed
+			|| ! is_array( $data )
 			|| ! hash_equals( (string) $data['client_id'], $client_id )
 			|| ! hash_equals( (string) $data['redirect_uri'], (string) $request->get_param( 'redirect_uri' ) )
 		) {
@@ -833,6 +843,19 @@ class OAuth {
 	 * @return void
 	 */
 	/**
+	 * Whether the app asked for read access only.
+	 *
+	 * @param array<string, string> $params The authorization request.
+	 *
+	 * @return bool
+	 */
+	private static function requested_read_only( array $params ): bool {
+		$requested = preg_split( '/\s+/', trim( (string) ( $params['scope'] ?? '' ) ), -1, PREG_SPLIT_NO_EMPTY );
+
+		return [ 'read' ] === $requested;
+	}
+
+	/**
 	 * The nonce action for one consent screen.
 	 *
 	 * Tied to the app, its return address and its proof key, so a nonce
@@ -857,6 +880,8 @@ class OAuth {
 		if ( 'https' !== $scheme ) {
 			$host = $scheme . '://' . $host;
 		}
+
+		$read_only = self::requested_read_only( $params );
 
 		status_header( 200 );
 		header( 'Content-Type: text/html; charset=' . get_bloginfo( 'charset' ) );
@@ -910,11 +935,11 @@ class OAuth {
 				</p>
 				<p style="margin-top:16px;">
 					<label>
-						<input type="radio" name="token_scope" value="full" checked="checked" />
+						<input type="radio" name="token_scope" value="full" <?php checked( ! $read_only ); ?> <?php disabled( $read_only ); ?> />
 						<?php esc_html_e( 'Everything I can access', 'erp' ); ?>
 					</label><br />
 					<label>
-						<input type="radio" name="token_scope" value="read" />
+						<input type="radio" name="token_scope" value="read" <?php checked( $read_only ); ?> />
 						<?php esc_html_e( 'Read only — it can never change anything', 'erp' ); ?>
 					</label>
 				</p>
