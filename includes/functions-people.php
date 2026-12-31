@@ -285,6 +285,11 @@ function erp_delete_people( $data = [] ) {
         } else {
             $people   = \WeDevs\ERP\Framework\Models\People::with( 'types' )->find( $people_id );
             $type_obj = \WeDevs\ERP\Framework\Models\PeopleTypes::name( $data['type'] )->first();
+
+            if ( ! $people || ! $type_obj ) {
+                continue;
+            }
+
             $people->softDeleteType( $type_obj );
         }
 

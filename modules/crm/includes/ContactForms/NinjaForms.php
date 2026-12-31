@@ -143,8 +143,14 @@ class NinjaForms {
             /* Support for version >= 3.0 */
             $sub = $nf->form()->get_sub( $sub_id );
 
-            $formData = isset( $_POST['formData'] ) ? sanitize_text_field( wp_unslash( $_POST['formData'] ) ) : '';
-            $formData = json_decode( $formData, true );
+            // Decoded first: sanitising the JSON text leaves escaped markup in it.
+            // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitised after decoding.
+            $formData = isset( $_POST['formData'] ) ? json_decode( wp_unslash( $_POST['formData'] ), true ) : [];
+            $formData = is_array( $formData ) ? map_deep( $formData, 'sanitize_text_field' ) : [];
+
+            if ( empty( $formData['id'] ) || empty( $formData['fields'] ) || ! is_array( $formData['fields'] ) ) {
+                return;
+            }
 
             $form_id = $formData['id'];
 

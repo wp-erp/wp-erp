@@ -86,6 +86,9 @@ class ContactFormsIntegration {
      * @return void
      */
     public function save_submitted_form_data( $data, $plugin, $form_id ) {
+        // Typed by a visitor into a public form.
+        $data = is_array( $data ) ? map_deep( $data, 'sanitize_textarea_field' ) : [];
+
         $cfi_settings = get_option( 'wperp_crm_contact_forms', '' );
 
         if ( ! empty( $cfi_settings[ $plugin ][ $form_id ] ) ) {
@@ -145,8 +148,22 @@ class ContactFormsIntegration {
                 : null;
 
             if ( $existing_people && $existing_people->id ) {
+                // Add to the form's group only when the contact has no row for
+                // it at all. Their other groups are left alone, and a group
+                // they unsubscribed from stays unsubscribed.
                 if ( ! empty( $contact_group ) && $existing_people->hasType( 'contact' ) ) {
-                    erp_crm_edit_contact_subscriber( [ $contact_group ], $existing_people->id );
+                    $has_row = \WeDevs\ERP\CRM\Models\ContactSubscriber::where( 'user_id', $existing_people->id )
+                        ->where( 'group_id', absint( $contact_group ) )
+                        ->exists();
+
+                    if ( ! $has_row ) {
+                        erp_crm_create_new_contact_subscriber(
+                            [
+                                'group_id' => absint( $contact_group ),
+                                'user_id'  => $existing_people->id,
+                            ]
+                        );
+                    }
                 }
 
                 return;
