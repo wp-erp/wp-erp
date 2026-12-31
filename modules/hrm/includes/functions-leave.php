@@ -799,6 +799,10 @@ function erp_hr_leave_get_policies( $args = [] ) {
         // id, and two policies sharing a type reported the same id. Anything keyed
         // on that id (edit, duplicate, delete) would act on the wrong policy.
         // Scope the star to the policies table; the join stays for the ORDER BY.
+        // orderby arrives from the list table's query string
+        $args['orderby'] = erp_sanitize_sql_column( $args['orderby'], 'id' );
+        $args['order']   = erp_sanitize_sql_order( $args['order'], 'ASC' );
+
         if ( $args['orderby'] === 'name' ) {
             $policies = $policies
                         ->select( \WeDevs\ORM\Eloquent\Facades\DB::raw( "SQL_CALC_FOUND_ROWS {$wpdb->prefix}erp_hr_leave_policies.*" ) )
@@ -962,7 +966,7 @@ function erp_hr_get_holidays( $args = [] ) {
             $holidays = erp_array_to_object(
                 $holiday_results->skip( $args['offset'] )
                     ->take( $args['number'] )
-                    ->orderBy( $args['orderby'], $args['order'] )
+                    ->orderBy( erp_sanitize_sql_column( $args['orderby'], 'created_at' ), erp_sanitize_sql_order( $args['order'], 'DESC' ) )
                     ->get()
                     ->toArray()
             );

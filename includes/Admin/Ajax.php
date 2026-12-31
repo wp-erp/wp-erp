@@ -373,7 +373,7 @@ class Ajax {
                                               ? absint( wp_unslash( $_POST['contact_owner'] ) )
                                               : erp_crm_get_default_contact_owner();
 
-                if ( 'contact' === $type && ( ! erp_crm_is_current_user_manager() ) && erp_crm_is_current_user_crm_agent() && $contact_owner !== get_current_user_id() ) {
+                if ( ( ! erp_crm_is_current_user_manager() ) && erp_crm_is_current_user_crm_agent() && $contact_owner !== get_current_user_id() ) {
                     $this->send_error( __( 'You can only import your own contacts', 'erp' ) );
                 }
 
@@ -1084,7 +1084,7 @@ class Ajax {
      */
     public function dismiss_offer() {
 
-        if ( empty( $_POST['nonce'] ) && ! isset( $_POST['wperp_offer_key'] ) ) {
+        if ( empty( $_POST['nonce'] ) || ! isset( $_POST['wperp_offer_key'] ) ) {
 
             return;
         }

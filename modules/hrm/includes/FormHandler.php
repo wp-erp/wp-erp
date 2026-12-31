@@ -315,12 +315,6 @@ class FormHandler {
 	 * @return void redirect
 	 */
 	public function leave_request_bulk_action() {
-		// Check nonce validaion
-		/*
-		if ( ! $this->verify_current_page_screen( 'erp-hr', 'bulk-leaves' ) ) {
-			return;
-		}*/
-
 		// Check permission
 		if ( ! current_user_can( 'erp_leave_manage' ) ) {
 			wp_die( esc_html__( 'You do not have sufficient permissions to do this action', 'erp' ) );
@@ -330,6 +324,10 @@ class FormHandler {
 		$action              = $leave_request_table->current_action();
 
 		if ( $action ) {
+			// The bulk form is a GET form, so without this a link or an image
+			// tag on another site could approve, reject or delete requests.
+			check_admin_referer( 'bulk-leave-requests' );
+
 			$page_status  = ( isset( $_GET['status'] ) && ! empty( $_GET['status'] ) ) ? sanitize_text_field( wp_unslash( $_GET['status'] ) ) : 'all';
 			$paged        = ( isset( $_GET['paged'] ) && ! empty( $_GET['paged'] ) ) ? absint( wp_unslash( $_GET['paged'] ) ) : 1;
 			$request_ids  = ( isset( $_GET['request_id'] ) && ! empty( $_GET['request_id'] ) ) ? array_map( 'absint', wp_unslash( $_GET['request_id'] ) ) : array();
@@ -1070,11 +1068,15 @@ class FormHandler {
 			wp_die( esc_html__( 'You do not have sufficient permissions to do this action', 'erp' ) );
 		}
 
-		$user_id         = ( isset( $_POST['user_id'] ) ) ? sanitize_text_field( wp_unslash( $_POST['user_id'] ) ) : '';
+		$user_id         = ( isset( $_POST['user_id'] ) ) ? absint( wp_unslash( $_POST['user_id'] ) ) : 0;
 		$employee_status = ( isset( $_POST['employee_status'] ) ) ? sanitize_text_field( wp_unslash( $_POST['employee_status'] ) ) : '';
-		$wp_http_referer = ( isset( $_POST['_wp_http_referer'] ) ) ? sanitize_text_field( wp_unslash( $_POST['_wp_http_referer'] ) ) : '';
 
-		if ( $_POST['employee_status'] == 'terminated' ) {
+		// Only a known status, and never on an account above the caller's own
+		if ( ! $user_id || ! array_key_exists( $employee_status, erp_hr_get_employee_statuses() ) || erp_hr_is_account_above_current_user( $user_id ) ) {
+			wp_die( esc_html__( 'You do not have sufficient permissions to do this action', 'erp' ) );
+		}
+
+		if ( 'terminated' === $employee_status ) {
 			\WeDevs\ERP\HRM\Models\Employee::where( 'user_id', '=', $user_id )->update(
 				array(
 					'status'           => $employee_status,
@@ -1090,7 +1092,7 @@ class FormHandler {
 			);
 		}
 
-		wp_redirect( $wp_http_referer );
+		wp_safe_redirect( wp_get_referer() ? wp_get_referer() : admin_url( 'admin.php?page=erp-hr&section=people&sub-section=employee' ) );
 		exit();
 	}
 
@@ -1320,6 +1322,10 @@ class FormHandler {
 
 		if ( ! isset( $_POST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_key( $_POST['_wpnonce'] ), 'erp-settings-nonce' ) ) {
 			die( esc_html__( 'Nonce failed.', 'erp' ) );
+		}
+
+		if ( ! current_user_can( 'manage_options' ) && ! current_user_can( erp_hr_get_manager_role() ) ) {
+			wp_die( esc_html__( 'You do not have sufficient permissions to do this action', 'erp' ) );
 		}
 
 		$fnames = isset( $_POST['fyear-name'] ) ? array_map( 'sanitize_text_field', wp_unslash( $_POST['fyear-name'] ) ) : array();

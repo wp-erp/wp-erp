@@ -146,6 +146,10 @@ function erp_hr_get_employees( $args = [] ) {
             } );
         }
 
+        // orderby arrives from the list table's query string
+        $args['orderby'] = erp_sanitize_sql_column( $args['orderby'], 'hiring_date' );
+        $args['order']   = erp_sanitize_sql_order( $args['order'], 'DESC' );
+
         if ( 'employee_name' === $args['orderby'] ) {
             $employees = $employees->leftJoin( $wpdb->usermeta . ' as umeta', function ( $join ) use ( $wpdb, $employee_tbl ) {
                 $join->on( $employee_tbl . '.user_id', '=', 'umeta.user_id' )
@@ -1462,6 +1466,12 @@ function erp_revoke_terminated_employee_access( $capabilities, $caps, $args, $us
         return $capabilities;
     }
 
+    // An administrator who also has an HR record keeps their access whatever
+    // that record says
+    if ( ! empty( $capabilities['manage_options'] ) ) {
+        return $capabilities;
+    }
+
     //check if user is employee
     if ( ! in_array( erp_hr_get_employee_role(), $user->roles, true ) ) {
         return $capabilities;
@@ -1571,6 +1581,15 @@ function intercept_bulk_wpuser_delete() {
         return;
     }
 
+    // admin_init also fires on admin-ajax.php and admin-post.php, for visitors
+    // who are not logged in too. This belongs to the Users list table only, and
+    // to people who may delete users there.
+    global $pagenow;
+
+    if ( 'users.php' !== $pagenow || ! current_user_can( 'delete_users' ) ) {
+        return;
+    }
+
     if (
         is_admin() &&
         isset($_REQUEST['action']) &&
@@ -1592,6 +1611,11 @@ function intercept_bulk_wpuser_delete() {
 
                 // Skip if trying to delete current user
                 if ($user_id === $current_user_id) {
+                    continue;
+                }
+
+                // Same per-user check WordPress makes before it deletes anyone
+                if ( ! current_user_can( 'delete_user', $user_id ) ) {
                     continue;
                 }
 
@@ -1817,8 +1841,34 @@ function erp_hr_strip_restricted_employee_fields( $data ) {
         $data['work'] = array_intersect_key( $data['work'], [ 'date_of_birth' => true ] );
     }
 
-    if ( isset( $data['personal']['employee_id'] ) ) {
-        unset( $data['personal']['employee_id'] );
+    // Employee::create_employee() flattens work, personal and additional into
+    // one list and treats any key that names a job column as a job column. So
+    // the job fields must go from every group, not only from `work`.
+    $job_fields = [
+        'employee_id',
+        'designation',
+        'department',
+        'location',
+        'hiring_source',
+        'hiring_date',
+        'termination_date',
+        'reporting_to',
+        'pay_rate',
+        'pay_type',
+        'type',
+        'status',
+    ];
+
+    foreach ( [ 'personal', 'additional' ] as $group ) {
+        if ( empty( $data[ $group ] ) || ! is_array( $data[ $group ] ) ) {
+            continue;
+        }
+
+        foreach ( array_keys( $data[ $group ] ) as $key ) {
+            if ( in_array( strtolower( trim( (string) $key ) ), $job_fields, true ) ) {
+                unset( $data[ $group ][ $key ] );
+            }
+        }
     }
 
     return $data;

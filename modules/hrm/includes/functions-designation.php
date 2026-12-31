@@ -86,7 +86,7 @@ function erp_hr_get_designations( $args = [] ) {
         }
 
         $results = $designation
-            ->orderBy( $args['orderby'], $args['order'] )
+            ->orderBy( erp_sanitize_sql_column( $args['orderby'], 'id' ), erp_sanitize_sql_order( $args['order'], 'DESC' ) )
             ->get()
             ->toArray();
 

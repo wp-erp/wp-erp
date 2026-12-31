@@ -262,8 +262,13 @@ class Promotion {
         }
 
         if ( ! empty( $_POST['dismissed'] ) ) {
-            $offer_key = ! empty( $_POST['option_name'] ) ? sanitize_text_field( wp_unslash( $_POST['option_name'] ) ) : '';
-            update_option( $offer_key, 'hide' );
+            $offer_key = ! empty( $_POST['option_name'] ) ? sanitize_key( wp_unslash( $_POST['option_name'] ) ) : '';
+
+            // The key becomes an option name. Never overwrite an option that
+            // holds anything other than an earlier dismissal.
+            if ( '' !== $offer_key && in_array( get_option( $offer_key, null ), [ null, 'hide' ], true ) ) {
+                update_option( $offer_key, 'hide' );
+            }
         }
     }
 }

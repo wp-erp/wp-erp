@@ -133,7 +133,7 @@ class Updates {
             ?>
                 <div id="message" class="updated">
                     <p><?php echo wp_kses_post( __( '<strong>WP ERP Data Update Required</strong> &#8211; We need to update your install to the latest version', 'erp' ) ); ?></p>
-                    <p class="submit"><a href="<?php echo esc_attr( add_query_arg( [ 'wperp_do_update' => true ], isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '' ) ); ?>" class="wperp-update-btn button-primary"><?php esc_html_e( 'Run the updater', 'erp' ); ?></a></p>
+                    <p class="submit"><a href="<?php echo esc_url( wp_nonce_url( add_query_arg( [ 'wperp_do_update' => true ], isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '' ), 'wperp_do_update' ) ); ?>" class="wperp-update-btn button-primary"><?php esc_html_e( 'Run the updater', 'erp' ); ?></a></p>
                 </div>
 
                 <script type="text/javascript">
@@ -163,6 +163,7 @@ class Updates {
         $bg_process_people_trn = new ERPACCTBGProcessPeopleTrn_1_5_2();
 
         if ( isset( $_GET['wperp_do_update'] ) && sanitize_text_field( wp_unslash( $_GET['wperp_do_update'] ) ) ) {
+            check_admin_referer( 'wperp_do_update' );
             $this->perform_updates();
         }
     }

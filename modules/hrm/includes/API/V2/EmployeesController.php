@@ -925,6 +925,12 @@ class EmployeesController extends RestController {
 		// hold the bare manager cap — strip those fields so a crafted request can't
 		// bypass the read-only form inputs. `date_of_birth` stays (a self-editable
 		// personal field). Mirrors the legacy form's capability-gated inputs.
+		// An HR manager must not offboard, or otherwise change the status of, an
+		// administrator's record. Terminate and delete already refuse this.
+		if ( ( isset( $data['work']['status'] ) || isset( $data['work']['type'] ) ) && erp_hr_is_account_above_current_user( $user_id ) ) {
+			return new \WP_Error( 'rest_forbidden', __( 'You are not allowed to change this account.', 'erp' ), [ 'status' => 403 ] );
+		}
+
 		if ( ! current_user_can( 'erp_edit_employee' ) ) {
 			foreach ( [
 				'employee_id', 'hiring_source', 'hiring_date', 'end_date',
@@ -1048,6 +1054,10 @@ class EmployeesController extends RestController {
 	public function restore_item( $request ) {
 		$user_id = (int) $request['user_id'];
 		$user    = get_user_by( 'id', $user_id );
+
+		if ( erp_hr_is_account_above_current_user( $user_id ) ) {
+			return new \WP_Error( 'rest_forbidden', __( 'You are not allowed to change this account.', 'erp' ), [ 'status' => 403 ] );
+		}
 
 		if ( ! $user ) {
 			return new \WP_Error( 'rest_employee_invalid_id', __( 'No employee found', 'erp' ), [ 'status' => 404 ] );
@@ -1173,6 +1183,10 @@ class EmployeesController extends RestController {
 	public function reactivate_item( $request ) {
 		$user_id  = (int) $request['user_id'];
 		$employee = new Employee( $user_id );
+
+		if ( erp_hr_is_account_above_current_user( $user_id ) ) {
+			return new \WP_Error( 'rest_forbidden', __( 'You are not allowed to change this account.', 'erp' ), [ 'status' => 403 ] );
+		}
 
 		if ( ! $employee->is_employee() ) {
 			return new \WP_Error( 'rest_employee_invalid_id', __( 'Invalid employee id.', 'erp' ), [ 'status' => 404 ] );

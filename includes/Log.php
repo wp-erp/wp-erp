@@ -108,7 +108,7 @@ class Log {
         if ( false === $results ) {
             $results = $audit_log->skip( $args['offset'] )
                 ->take( $args['number'] )
-                ->orderBy( $args['orderby'], $args['order'] );
+                ->orderBy( erp_sanitize_sql_column( $args['orderby'], 'created_at' ), erp_sanitize_sql_order( $args['order'], 'DESC' ) );
 
             $results = $results->get()->toArray();
 
