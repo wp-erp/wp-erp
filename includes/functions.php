@@ -631,11 +631,11 @@ function erp_print_key_value( $label, $value, $sep = ' : ', $type = 'text' ) {
  */
 function erp_get_clickable( $type = 'email', $value = '' ) {
 	if ( 'email' === $type ) {
-		return sprintf( '<a href="mailto:%1$s">%1$s</a>', $value );
+		return sprintf( '<a href="%1$s">%2$s</a>', esc_url( 'mailto:' . $value ), esc_html( $value ) );
 	} elseif ( 'url' === $type ) {
-		return sprintf( '<a target="_blank" href="%1$s">%1$s</a>', $value );
+		return sprintf( '<a target="_blank" rel="noopener noreferrer" href="%1$s">%2$s</a>', esc_url( $value ), esc_html( $value ) );
 	} elseif ( 'phone' === $type ) {
-		return sprintf( '<a href="tel:%1$s">%1$s</a>', $value );
+		return sprintf( '<a href="%1$s">%2$s</a>', esc_url( 'tel:' . $value, [ 'tel' ] ), esc_html( $value ) );
 	}
 }
 

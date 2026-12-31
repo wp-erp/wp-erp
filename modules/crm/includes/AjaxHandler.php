@@ -186,9 +186,10 @@ class AjaxHandler {
 		}
 
 		if ( isset( $_REQUEST['filter_contact_company'] ) && ! empty( $_REQUEST['filter_contact_company'] ) ) {
-			$companies = erp_crm_company_get_customers( intval( wp_unslash( $_REQUEST['filter_contact_company'] ) ) );
+			$companies        = erp_crm_company_get_customers( intval( wp_unslash( $_REQUEST['filter_contact_company'] ) ) );
+			$contacts['data'] = [];
 
-			foreach ( $companies as $company ) {
+			foreach ( (array) $companies as $company ) {
 				$contacts['data'][] = $company['contact_details'];
 			}
 

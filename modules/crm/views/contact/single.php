@@ -88,20 +88,20 @@ $life_stages      = erp_crm_get_life_stages_dropdown_raw();
                         <h3 class="erp-hndle"><span><?php esc_attr_e( 'Basic Info', 'erp' ); ?></span></h3>
                         <div class="inside">
                             <ul class="erp-list separated" v-pre>
-                                <li><?php erp_print_key_value( __( 'First Name', 'erp' ), $customer->get_first_name() ); ?></li>
-                                <li><?php erp_print_key_value( __( 'Last Name', 'erp' ), $customer->get_last_name() ); ?></li>
-                                <li><?php erp_print_key_value( __( 'Date of Birth', 'erp' ), $customer->get_birthday() ); ?></li>
-                                <li><?php erp_print_key_value( __( 'Age', 'erp' ), $customer->get_contact_age() ); ?></li>
-                                <li><?php erp_print_key_value( __( 'Phone', 'erp' ), $customer->get_phone() ); ?></li>
-                                <li><?php erp_print_key_value( __( 'Fax', 'erp' ), $customer->get_fax() ); ?></li>
-                                <li><?php erp_print_key_value( __( 'Website', 'erp' ), $customer->get_website() ); ?></li>
-                                <li><?php erp_print_key_value( __( 'Street 1', 'erp' ), $customer->get_street_1() ); ?></li>
-                                <li><?php erp_print_key_value( __( 'Street 2', 'erp' ), $customer->get_street_2() ); ?></li>
-                                <li><?php erp_print_key_value( __( 'City', 'erp' ), $customer->get_city() ); ?></li>
-                                <li><?php erp_print_key_value( __( 'State', 'erp' ), $customer->get_state() ); ?></li>
-                                <li><?php erp_print_key_value( __( 'Country', 'erp' ), $customer->get_country() ); ?></li>
-                                <li><?php erp_print_key_value( __( 'Postal Code', 'erp' ), $customer->get_postal_code() ); ?></li>
-                                <li><?php erp_print_key_value( __( 'Source', 'erp' ), $customer->get_source() ); ?></li>
+                                <li><?php erp_print_key_value( __( 'First Name', 'erp' ), esc_html( (string) $customer->get_first_name() ) ); ?></li>
+                                <li><?php erp_print_key_value( __( 'Last Name', 'erp' ), esc_html( (string) $customer->get_last_name() ) ); ?></li>
+                                <li><?php erp_print_key_value( __( 'Date of Birth', 'erp' ), esc_html( (string) $customer->get_birthday() ) ); ?></li>
+                                <li><?php erp_print_key_value( __( 'Age', 'erp' ), esc_html( (string) $customer->get_contact_age() ) ); ?></li>
+                                <li><?php erp_print_key_value( __( 'Phone', 'erp' ), esc_html( (string) $customer->get_phone() ) ); ?></li>
+                                <li><?php erp_print_key_value( __( 'Fax', 'erp' ), esc_html( (string) $customer->get_fax() ) ); ?></li>
+                                <li><?php erp_print_key_value( __( 'Website', 'erp' ), esc_html( (string) $customer->get_website() ) ); ?></li>
+                                <li><?php erp_print_key_value( __( 'Street 1', 'erp' ), esc_html( (string) $customer->get_street_1() ) ); ?></li>
+                                <li><?php erp_print_key_value( __( 'Street 2', 'erp' ), esc_html( (string) $customer->get_street_2() ) ); ?></li>
+                                <li><?php erp_print_key_value( __( 'City', 'erp' ), esc_html( (string) $customer->get_city() ) ); ?></li>
+                                <li><?php erp_print_key_value( __( 'State', 'erp' ), esc_html( (string) $customer->get_state() ) ); ?></li>
+                                <li><?php erp_print_key_value( __( 'Country', 'erp' ), esc_html( (string) $customer->get_country() ) ); ?></li>
+                                <li><?php erp_print_key_value( __( 'Postal Code', 'erp' ), esc_html( (string) $customer->get_postal_code() ) ); ?></li>
+                                <li><?php erp_print_key_value( __( 'Source', 'erp' ), esc_html( (string) $customer->get_source() ) ); ?></li>
                                 <li><?php erp_print_key_value( __( 'Life stage', 'erp' ), ! empty( $life_stages[ $customer->get_life_stage() ] ) ? $life_stages[ $customer->get_life_stage() ] : '' ); ?></li>
 
                                 <?php do_action( 'erp_crm_single_contact_basic_info', $customer ); ?>
