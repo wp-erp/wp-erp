@@ -143,7 +143,6 @@ class License {
         // Call the API
         $response = wp_remote_post( $this->api_url, [
             'timeout'   => 15,
-            'sslverify' => false,
             'body'      => $api_params,
         ] );
 

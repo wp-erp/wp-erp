@@ -275,6 +275,10 @@ class AjaxHandler {
 	public function get_holiday() {
 		$this->verify_hrm_nonce();
 
+		if ( ! current_user_can( 'erp_list_employee' ) ) {
+			$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
+		}
+
 		$holiday_id = isset( $_POST['id'] ) ? intval( $_POST['id'] ) : 0;
 
 		$holiday = erp_hr_get_holidays(
@@ -596,6 +600,10 @@ class AjaxHandler {
 	public function department_get() {
 		$this->verify_hrm_nonce();
 
+		if ( ! current_user_can( 'erp_list_employee' ) ) {
+			$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
+		}
+
 		$id = isset( $_POST['id'] ) ? intval( $_POST['id'] ) : 0;
 
 		if ( $id ) {
@@ -744,6 +752,10 @@ class AjaxHandler {
 	 */
 	public function designation_get() {
 		$this->verify_hrm_nonce();
+
+		if ( ! current_user_can( 'erp_list_employee' ) ) {
+			$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
+		}
 
 		$id = isset( $_POST['id'] ) ? intval( $_POST['id'] ) : 0;
 

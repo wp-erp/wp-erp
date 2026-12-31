@@ -5,31 +5,59 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
+ * Store one uploaded accounting attachment
+ *
+ * The file lands in the public uploads directory, so it gets a name that
+ * cannot be guessed, and the server path is kept out of what is returned.
+ *
+ * @param array $file One entry in the shape of $_FILES
+ *
+ * @return array `url` and `type`, or `error`
+ */
+function erp_acct_store_attachment( $file ) {
+    if ( ! function_exists( 'wp_handle_upload' ) ) {
+        require_once ABSPATH . 'wp-admin/includes/file.php';
+    }
+
+    $moved = wp_handle_upload(
+        $file,
+        [
+            'test_form'                => false,
+            'unique_filename_callback' => function ( $dir, $name, $ext ) {
+                $base = sanitize_file_name( pathinfo( $name, PATHINFO_FILENAME ) );
+
+                return strtolower( wp_generate_password( 20, false ) ) . '-' . $base . $ext;
+            },
+        ]
+    );
+
+    unset( $moved['file'] );
+
+    return $moved;
+}
+
+/**
  * Upload attachments
  *
  * @return array
  */
 function erp_acct_upload_attachments( $files ) {
-    if ( ! function_exists( 'wp_handle_upload' ) ) {
-        require_once ABSPATH . 'wp-admin/includes/file.php';
+    $movefiles = [];
+
+    if ( empty( $files['name'] ) || ! is_array( $files['name'] ) ) {
+        return $movefiles;
     }
 
-    $attachments = [];
-    $movefiles   = [];
-
-    // Formatting request for upload
     for ( $i = 0; $i < count( $files['name'] ); $i++ ) {
-        $attachments[] = [
-            'name'     => wp_unslash( $files['name'][ $i ] ),
-            'type'     => $files['type'][ $i ],
-            'tmp_name' => wp_unslash( $files['tmp_name'][ $i ] ),
-            'error'    => $files['error'][ $i ],
-            'size'     => $files['size'][ $i ],
-        ];
-    }
-
-    foreach ( $attachments as $attachment ) {
-        $movefiles[] = wp_handle_upload( $attachment, [ 'test_form' => false ] );
+        $movefiles[] = erp_acct_store_attachment(
+            [
+                'name'     => sanitize_file_name( wp_unslash( $files['name'][ $i ] ) ),
+                'type'     => $files['type'][ $i ],
+                'tmp_name' => $files['tmp_name'][ $i ],
+                'error'    => $files['error'][ $i ],
+                'size'     => $files['size'][ $i ],
+            ]
+        );
     }
 
     return $movefiles;

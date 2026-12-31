@@ -693,7 +693,7 @@ class FormHandler {
 			),
 			$wp_http_referer
 		);
-		wp_redirect( $query_arg );
+		wp_safe_redirect( $query_arg, 302 );
 		exit();
 	}
 

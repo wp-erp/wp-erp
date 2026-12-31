@@ -378,6 +378,12 @@ final class Accounting {
         }
 
         if ( $verified ) {
+            // The link itself is the credential: keep it out of search
+            // indexes, caches and the Referer sent to anything the page loads.
+            nocache_headers();
+            header( 'X-Robots-Tag: noindex, nofollow' );
+            header( 'Referrer-Policy: no-referrer' );
+
             add_action( 'erp_readonly_invoice_header', [ $this, 'invoice_frontend_style' ] );
             include ERP_ACCOUNTING_VIEWS . '/transactions/invoice-readonly.php';
             exit();

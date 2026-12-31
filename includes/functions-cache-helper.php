@@ -121,8 +121,9 @@ function erp_crm_purge_cache( $args = [] ) {
         $values = $args['erp-people-by'];
 
         array_map( function ( $value ) {
-            $cache_key      = 'erp-people-by-' . md5( serialize( $value ) );
-            wp_cache_delete( $cache_key, 'erp' );
+            foreach ( [ 'id', 'user_id', 'email', 'phone', 'mobile', 'hash', 'company' ] as $field ) {
+                wp_cache_delete( 'erp-people-by-' . $field . '-' . md5( serialize( $value ) ), 'erp' );
+            }
         }, $values );
     }
 

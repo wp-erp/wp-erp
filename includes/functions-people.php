@@ -133,7 +133,7 @@ function erp_get_peoples( $args = [] ) {
             $meta_value = isset( $meta_query['meta_value'] ) ? $meta_query['meta_value'] : '';
             $compare    = isset( $meta_query['compare'] ) ? $meta_query['compare'] : '=';
 
-            $sql['where'][] = "AND people_meta.meta_key='$meta_key' and people_meta.meta_value='$meta_value'";
+            $sql['where'][] = $wpdb->prepare( 'AND people_meta.meta_key = %s and people_meta.meta_value = %s', $meta_key, $meta_value );
         }
 
         if ( ! empty( $life_stage ) ) {
@@ -417,7 +417,12 @@ function erp_get_people_by( $field, $value ) {
         return new WP_Error( 'no-value', __( 'No value provided', 'erp' ) );
     }
 
-    $cache_key = 'erp-people-by-' . md5( serialize( $value ) );
+    // The field becomes a column name in the query
+    if ( ! in_array( $field, [ 'id', 'user_id', 'email', 'phone', 'mobile', 'hash', 'company' ], true ) ) {
+        return new WP_Error( 'invalid-field', __( 'Invalid field provided', 'erp' ) );
+    }
+
+    $cache_key = 'erp-people-by-' . $field . '-' . md5( serialize( $value ) );
     $people    = wp_cache_get( $cache_key, 'erp' );
 
     if ( false === $people ) {

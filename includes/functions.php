@@ -3277,7 +3277,6 @@ function erp_fetch_web_feed_items_rest() {
 		$url,
 		array(
 			'timeout'   => 15,
-			'sslverify' => false,
 		)
 	);
 
@@ -3323,7 +3322,6 @@ function erp_fetch_web_feed_items_rss() {
 		$url,
 		array(
 			'timeout'   => 15,
-			'sslverify' => false,
 		)
 	);
 

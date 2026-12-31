@@ -622,7 +622,6 @@ class Ajax {
 						'https://wperp.com/',
 						array(
 							'timeout'   => 15,
-							'sslverify' => false,
 							'body'      => $api_params,
 						)
 					);
