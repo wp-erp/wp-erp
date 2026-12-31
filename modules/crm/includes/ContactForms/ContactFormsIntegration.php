@@ -101,7 +101,9 @@ class ContactFormsIntegration {
             ];
 
             foreach ( $settings as $field => $option ) {
-                if ( !empty( $option ) ) {
+                // A mapped field the visitor did not send (an unticked box, a
+                // field removed from the form) has nothing to copy.
+                if ( ! empty( $option ) && isset( $data[ $field ] ) && is_scalar( $data[ $field ] ) ) {
                     if ( 'full_name' === $option ) {
                         $name_arr = explode( ' ', $data[ $field ] );
 
