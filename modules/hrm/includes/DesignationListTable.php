@@ -51,7 +51,7 @@ class DesignationListTable extends WP_List_Table {
                 return $designation->num_of_employees();
 
             default:
-                return isset( $designation->$column_name ) ? $designation->$column_name : '';
+                return isset( $designation->$column_name ) ? esc_html( $designation->$column_name ) : '';
         }
     }
 

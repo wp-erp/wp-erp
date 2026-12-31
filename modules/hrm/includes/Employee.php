@@ -954,7 +954,7 @@ class Employee {
      * @return string url to details
      */
     public function get_link() {
-        return sprintf( '<a href="%s">%s</a>', $this->get_details_url(), $this->get_full_name() );
+        return sprintf( '<a href="%s">%s</a>', esc_url( $this->get_details_url() ), esc_html( $this->get_full_name() ) );
     }
 
     /**

@@ -1,3 +1,17 @@
+if ( typeof window.wperpEscHtml !== 'function' ) {
+    /**
+     * Escape a value for use in HTML text or a quoted attribute.
+     */
+    window.wperpEscHtml = function( value ) {
+        return String( value === null || typeof value === 'undefined' ? '' : value )
+            .replace( /&/g, '&amp;' )
+            .replace( /</g, '&lt;' )
+            .replace( />/g, '&gt;' )
+            .replace( /"/g, '&quot;' )
+            .replace( /'/g, '&#039;' );
+    };
+}
+
 /* jshint devel:true */
 /* global wpErpHr */
 /* global wp */
@@ -414,7 +428,7 @@
             afterNew: function( e, res ) {
                 var selectdrop = $('.erp-hr-dept-drop-down');
                 wperp.scriptReload( 'erp_hr_script_reload', 'tmpl-erp-new-employee' );
-                selectdrop.append('<option selected="selected" value="'+res.id+'">'+res.title+'</option>');
+                selectdrop.append($('<option>').val( res.id ).text( res.title ).prop( 'selected', true ));
                 selectdrop.select2().select2("val", res.id);
             },
 
@@ -575,7 +589,7 @@
             afterNew: function( e, res ) {
                 var selectdrop = $('.erp-hr-desi-drop-down');
                 wperp.scriptReload( 'erp_hr_script_reload', 'tmpl-erp-new-employee' );
-                selectdrop.append('<option selected="selected" value="'+res.id+'">'+res.title+'</option>');
+                selectdrop.append($('<option>').val( res.id ).text( res.title ).prop( 'selected', true ));
                 WeDevs_ERP_HR.employee.select2AddMoreActive('erp-hr-desi-drop-down');
                 selectdrop.select2("val", res.id);
             },
@@ -966,7 +980,7 @@
                     columnNames.forEach(function (item, index) {
                         item = item.replace(/"/g, "");
 
-                        html += '<option value="' + index + '">' + item + '</option>';
+                        html += '<option value="' + index + '">' + wperpEscHtml( item ) + '</option>';
                     });
 
                     if (html) {
