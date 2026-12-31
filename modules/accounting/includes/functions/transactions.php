@@ -1805,8 +1805,8 @@ function erp_acct_insert_data_into_people_trn_details( $transaction, $voucher_no
             'particulars' => $transaction['particulars'],
             'created_at'  => $transaction['created_at'],
             'created_by'  => $transaction['created_by'],
-            'updated_at'  => $transaction['updated_at'],
-            'updated_by'  => $transaction['updated_by'],
+            'updated_at'  => isset( $transaction['updated_at'] ) ? $transaction['updated_at'] : null,
+            'updated_by'  => isset( $transaction['updated_by'] ) ? $transaction['updated_by'] : null,
         ]
     );
 

@@ -183,13 +183,36 @@ class JournalsController extends \WeDevs\ERP\API\REST_Controller {
         $vocher_amount_dr = [];
         $vocher_amount_cr = [];
 
+        if ( empty( $items ) || ! is_array( $items ) ) {
+            return new WP_Error( 'rest_journal_invalid_lines', __( 'A journal needs at least one debit and one credit line.', 'erp' ), [ 'status' => 400 ] );
+        }
+
         foreach ( $items as $key => $item ) {
-            $vocher_amount_dr[ $key ] = (float) $item['debit'];
-            $vocher_amount_cr[ $key ] = (float) $item['credit'];
+            // Every line has to name a real account; anything else would be
+            // posted against whatever number the value happens to cast to.
+            if (
+                ! is_array( $item )
+                || ! isset( $item['ledger_id'] )
+                || ! is_scalar( $item['ledger_id'] )
+                || empty( erp_acct_get_ledger( (int) $item['ledger_id'] ) )
+            ) {
+                return new WP_Error( 'rest_journal_invalid_ledger', __( 'Each journal line needs a valid account.', 'erp' ), [ 'status' => 400 ] );
+            }
+
+            $vocher_amount_dr[ $key ] = isset( $item['debit'] ) ? (float) $item['debit'] : 0;
+            $vocher_amount_cr[ $key ] = isset( $item['credit'] ) ? (float) $item['credit'] : 0;
+
+            if ( $vocher_amount_dr[ $key ] < 0 || $vocher_amount_cr[ $key ] < 0 ) {
+                return new WP_Error( 'rest_journal_invalid_amount', __( 'Journal amounts cannot be negative.', 'erp' ), [ 'status' => 400 ] );
+            }
         }
 
         $total_dr = array_sum( $vocher_amount_dr );
         $total_cr = array_sum( $vocher_amount_cr );
+
+        if ( abs( $total_dr - $total_cr ) > 0.005 ) {
+            return new WP_Error( 'rest_journal_unbalanced', __( 'Debit and credit totals must be equal.', 'erp' ), [ 'status' => 400 ] );
+        }
 
         $trans_data['voucher_amount'] = $total_dr;
 

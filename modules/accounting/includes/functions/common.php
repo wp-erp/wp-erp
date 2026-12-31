@@ -112,7 +112,10 @@ function erp_acct_sanitize_attachments( $attachments ) {
     $clean = [];
 
     foreach ( $attachments as $attachment ) {
-        $url = is_string( $attachment ) ? esc_url_raw( $attachment, [ 'http', 'https' ] ) : '';
+        // esc_url_raw() lets relative paths through, so ask for the scheme first.
+        $url = is_string( $attachment ) && preg_match( '#^https?://#i', trim( $attachment ) )
+            ? esc_url_raw( trim( $attachment ), [ 'http', 'https' ] )
+            : '';
 
         if ( '' !== $url ) {
             $clean[] = $url;

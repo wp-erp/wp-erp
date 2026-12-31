@@ -462,7 +462,7 @@ function erp_acct_get_formatted_payment_data( $data, $voucher_no, $invoice_no = 
     $payment_data['created_by']       = isset( $data['created_by'] ) ? $data['created_by'] : '';
     $payment_data['updated_at']       = isset( $data['updated_at'] ) ? $data['updated_at'] : null;
     $payment_data['updated_by']       = isset( $data['updated_by'] ) ? $data['updated_by'] : '';
-    $payment_data['trn_by_ledger_id'] = empty( $payment_data['trn_by_ledger_id'] ) ? $data['trn_by_ledger_id'] : $payment_data['trn_by_ledger_id'];
+    $payment_data['trn_by_ledger_id'] = empty( $payment_data['trn_by_ledger_id'] ) ? ( isset( $data['trn_by_ledger_id'] ) ? $data['trn_by_ledger_id'] : null ) : $payment_data['trn_by_ledger_id'];
 
     return $payment_data;
 }

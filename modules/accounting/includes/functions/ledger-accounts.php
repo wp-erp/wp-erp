@@ -36,7 +36,7 @@ function erp_acct_get_ledger_name_by_id( $ledger_id ) {
 
     $row = $wpdb->get_row( $wpdb->prepare( "SELECT id, name  FROM {$wpdb->prefix}erp_acct_ledgers WHERE id = %d", $ledger_id ) );
 
-    return $row->name;
+    return $row ? $row->name : '';
 }
 
 /**
