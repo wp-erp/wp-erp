@@ -61,6 +61,7 @@ async function q(sql: string, params: unknown[] = []): Promise<any[]> {
 type Seed = {
     tag: string;
     engine_set?: number;
+    react_ui?: boolean;
     engine_prev?: string | null;
     welcomed?: number[];
     error?: string;
@@ -206,6 +207,7 @@ if ( $o['invoice'] ) {
 // both are put back in cleanup.
 $o['engine_prev'] = $wpdb->get_var( "SELECT option_value FROM {$wpdb->options} WHERE option_name = 'erp_hr_ui_engine'" );
 $o['engine_set']  = 1;
+$o['react_ui']    = file_exists( WPERP_HRM_PATH . '/assets/dist-react/employees.asset.php' );
 update_option( 'erp_hr_ui_engine', 'react' );
 $o['welcomed'] = [];
 foreach ( get_users( [ 'fields' => 'ID', 'number' => 50 ] ) as $uid ) {
@@ -297,6 +299,9 @@ const PDF = Buffer.from(
 );
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const SCRIPT = Buffer.from('<?php echo "pwned";');
+/** The new HR interface is a separate build (npm run build:react); without it these screens do not exist. */
+const NO_NEW_HR = 'the new HR interface bundle (modules/hrm/assets/dist-react) is not built on this site';
+
 const doc = (name: string, mimeType: string, buffer: Buffer) => ({ name, mimeType, buffer });
 
 /** Pick a day in one of the dialog's calendar fields, the way a person does. */
@@ -388,6 +393,7 @@ test.afterAll(async () => {
 // ═════════════════════════════════════════════════════════════════════
 test.describe('HR: leave with supporting documents', () => {
     test('HR manager books sick leave for a colleague; at most five documents are kept', TAGS('@hrm', '@manager'), async ({ browser }) => {
+        test.skip(!S.react_ui, NO_NEW_HR);
         test.setTimeout(150_000);
         expect(S.leave_days.length, 'two working days in the leave year').toBe(2);
         const page = await windowFor(browser, data.auth.hrManagerFile);
@@ -416,6 +422,7 @@ test.describe('HR: leave with supporting documents', () => {
     });
 
     test('a script, and a script renamed to look like an image, are left out of the documents', TAGS('@hrm', '@manager'), async ({ browser }) => {
+        test.skip(!S.react_ui, NO_NEW_HR);
         test.setTimeout(150_000);
         const page = await windowFor(browser, data.auth.hrManagerFile);
         const reason = `Dentist ${S.tag}`;
@@ -446,6 +453,7 @@ test.describe('HR: names saved before output was escaped', () => {
 
     for (const screen of screens) {
         test(`the ${screen.name} list shows stored markup as text`, TAGS('@hrm', '@manager'), async ({ browser }) => {
+            test.skip(!S.react_ui, NO_NEW_HR);
             const page = await windowFor(browser, data.auth.hrManagerFile);
             await page.goto(hrUrl(screen.route), { waitUntil: 'domcontentloaded' });
             // The lists are paged; search for this run's records the way a manager would.
@@ -459,6 +467,7 @@ test.describe('HR: names saved before output was escaped', () => {
 
 test.describe('Employee: the staff directory and other people\'s screens', () => {
     test('an employee sees colleagues who work here, not the ones who left', TAGS('@hrm', '@employee'), async ({ browser }) => {
+        test.skip(!S.react_ui, NO_NEW_HR);
         const page = await windowFor(browser, data.auth.employeeFile);
         await page.goto(hrUrl('/employees'), { waitUntil: 'domcontentloaded' });
         const list = page.locator('#wpbody-content');
@@ -480,6 +489,7 @@ test.describe('Employee: the staff directory and other people\'s screens', () =>
     });
 
     test('the HR manager still finds a former employee under Terminated', TAGS('@hrm', '@manager'), async ({ browser }) => {
+        test.skip(!S.react_ui, NO_NEW_HR);
         const page = await windowFor(browser, data.auth.hrManagerFile);
         await page.goto(hrUrl('/employees?status=terminated'), { waitUntil: 'domcontentloaded' });
         await expect(page.locator('#wpbody-content table tbody tr', { hasText: 'PwFormer' })).toHaveCount(1, { timeout: 30_000 });
@@ -499,6 +509,7 @@ test.describe('Employee: the staff directory and other people\'s screens', () =>
     }
 
     test('an employee gets no way to book leave for somebody else', TAGS('@hrm', '@employee'), async ({ browser }) => {
+        test.skip(!S.react_ui, NO_NEW_HR);
         const page = await windowFor(browser, data.auth.employeeFile);
         await page.goto(hrUrl('/leave/requests'), { waitUntil: 'domcontentloaded' });
         // Wait for the HR app itself: its menu is drawn once the screen has decided what to show.

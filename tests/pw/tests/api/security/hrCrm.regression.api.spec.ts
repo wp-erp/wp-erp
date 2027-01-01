@@ -711,7 +711,7 @@ test.describe('Department and designation titles are sanitised and escaped (wp-e
 
         // These lists are checked in the new HR interface. Force it for the two tests, skip the
         // one-time welcome for the admin, and put both back afterwards.
-        let engine: { prev: string | null; welcomed: boolean } | undefined;
+        let engine: { prev: string | null; welcomed: boolean; react_ui: boolean } | undefined;
 
         test.beforeAll(() => {
             engine = phpJson(String.raw`
@@ -720,7 +720,7 @@ $prev = $wpdb->get_var( "SELECT option_value FROM {$wpdb->options} WHERE option_
 update_option( 'erp_hr_ui_engine', 'react' );
 $welcomed = ! get_user_meta( 1, 'erp_hr_ui_welcomed', true );
 if ( $welcomed ) { update_user_meta( 1, 'erp_hr_ui_welcomed', time() ); }
-pw_out( [ 'prev' => $prev, 'welcomed' => $welcomed ] );
+pw_out( [ 'prev' => $prev, 'welcomed' => $welcomed, 'react_ui' => file_exists( WPERP_HRM_PATH . '/assets/dist-react/employees.asset.php' ) ] );
 `);
         });
 
@@ -735,6 +735,8 @@ if ( ${engine.welcomed ? 'true' : 'false'} ) { delete_user_meta( 1, 'erp_hr_ui_w
 
         // The lists are paged, so search for this run's row.
         async function assertEscaped(page: Page, route: string, markerId: string, text: string) {
+            // The new interface is a separate build (npm run build:react); without it these lists do not exist.
+            test.skip(!engine?.react_ui, 'the new HR interface bundle (modules/hrm/assets/dist-react) is not built on this site');
             const res = await page.goto(toPath(`wp-admin/admin.php?page=erp-hr#${route}`), { waitUntil: 'domcontentloaded' });
             expect(res?.status()).toBeLessThan(500);
             await page.locator('#wpbody-content').getByPlaceholder(/search/i).first().fill(S.tag);

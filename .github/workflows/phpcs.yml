@@ -30,11 +30,15 @@ jobs:
         run: composer install --prefer-dist --no-suggest --no-progress
 
       - id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          URL="https://api.github.com/repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files"
-          # Only PHP files that still exist: a file removed by the PR cannot be inspected
-          FILES=$(curl -s -X GET -G "$URL?per_page=100" | jq -r '.[] | select(.status != "removed") | .filename | select(endswith(".php"))' | xargs)
-          echo "::set-output name=files::$FILES"
+          # PHP files the PR adds or changes. A removed file cannot be inspected, and an
+          # unauthenticated API call is rate limited on shared runners.
+          FILES=$(gh api --paginate "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" \
+            --jq '.[] | select(.status != "removed") | .filename | select(endswith(".php"))' | xargs)
+          echo "files=$FILES" >> "$GITHUB_OUTPUT"
 
       - name: Detect coding standard violations
+        if: steps.changes.outputs.files != ''
         run: vendor/bin/phpcs ${{ steps.changes.outputs.files }} -q --report=checkstyle | vendor/bin/cs2pr --graceful-warnings
