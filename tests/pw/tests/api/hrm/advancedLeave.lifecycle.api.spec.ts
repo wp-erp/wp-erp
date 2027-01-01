@@ -59,15 +59,17 @@ const approvalStatusTable = `${PREFIX}_erp_hr_leave_approval_status`;
 const EMP = Number(process.env.EMPLOYEE_USER_ID ?? 5);
 // Day grant on the policy / entitlement.
 const GRANT_DAYS = 20;
-// 3-day request (2026-06-15..17 inclusive) that gets approved → consumes 3.
+// 3-day request (June 15..17 of the current year, inclusive) that gets approved → consumes 3.
 const APPROVED_DAYS = 3;
 
 // Unique suffix per run (standard epoch-millis).
 const TS = Date.now();
-// Unix-second timestamps for created_at / financial-year coverage of 2026.
+// The leave year is the current calendar year, so the seeded financial year always covers today.
+const YEAR = new Date().getUTCFullYear();
+// Unix-second timestamps for created_at / financial-year coverage of that year.
 const NOW = Math.floor(TS / 1000);
-const FY_START = Math.floor(Date.UTC(2026, 0, 1) / 1000); // 2026-01-01
-const FY_END = Math.floor(Date.UTC(2026, 11, 31) / 1000); // 2026-12-31
+const FY_START = Math.floor(Date.UTC(YEAR, 0, 1) / 1000); // Jan 1
+const FY_END = Math.floor(Date.UTC(YEAR, 11, 31) / 1000); // Dec 31
 
 let api: ApiUtils;
 
@@ -153,9 +155,9 @@ test.describe('Advanced Leave lifecycle — setup (pro, admin)', () => {
     test.use({ storageState: data.auth.adminFile });
 
     // ALV-LC-01 — seed leave type + financial year covering today (server date is
-    // 2026-06-xx), so erp_hr_get_financial_year_from_date() resolves and the
+    // inside it), so erp_hr_get_financial_year_from_date() resolves and the
     // entitlement f_year matches the request.
-    test('ALV-LC-01 seed leave type + financial year covering 2026', { tag: ['@pro', '@hrm', '@admin'] }, async () => {
+    test('ALV-LC-01 seed leave type + financial year covering this year', { tag: ['@pro', '@hrm', '@admin'] }, async () => {
         const ltRes = await dbUtils.dbQuery(
             `INSERT INTO ${leavesTable} (name, description, created_at, updated_at)
              VALUES (?, 'pwlife', ?, ?)`,
@@ -277,8 +279,8 @@ test.describe('Advanced Leave lifecycle — request + approve (pro, admin)', () 
             formBody({
                 employee_id: EMP,
                 policy: ENT, // entitlement id, NOT the policy id
-                start_date: '2026-06-15',
-                end_date: '2026-06-17',
+                start_date: `${YEAR}-06-15`,
+                end_date: `${YEAR}-06-17`,
                 reason: `PWLife ${TS}`,
             }),
             false,
@@ -307,7 +309,7 @@ test.describe('Advanced Leave lifecycle — request + approve (pro, admin)', () 
     test('ALV-LC-05 request without a policy → 400 rest_missing_callback_param', { tag: ['@pro', '@hrm', '@admin'] }, async () => {
         const [resp, body] = await api.post(
             endPoints.leaveRequests,
-            { data: { employee_id: EMP, start_date: '2026-08-01', end_date: '2026-08-02', reason: 'json' } },
+            { data: { employee_id: EMP, start_date: `${YEAR}-08-01`, end_date: `${YEAR}-08-02`, reason: 'json' } },
             false,
         );
         expect(resp.status(), 'a missing policy is a clean 400, not a fatal').toBe(400);
@@ -393,8 +395,8 @@ test.describe('Advanced Leave lifecycle — reject branch (pro, admin)', () => {
             formBody({
                 employee_id: EMP,
                 policy: ENT,
-                start_date: '2026-07-01',
-                end_date: '2026-07-02',
+                start_date: `${YEAR}-07-01`,
+                end_date: `${YEAR}-07-02`,
                 reason: `PWLife reject ${TS}`,
             }),
             false,
@@ -495,7 +497,7 @@ test.describe('Advanced Leave lifecycle — boundaries + known bugs (pro)', () =
         try {
             const [resp] = await anonApi.post(
                 endPoints.leaveRequests,
-                formBody({ employee_id: EMP, policy: ENT, start_date: '2026-09-01', end_date: '2026-09-02', reason: 'nonce' }),
+                formBody({ employee_id: EMP, policy: ENT, start_date: `${YEAR}-09-01`, end_date: `${YEAR}-09-02`, reason: 'nonce' }),
                 false,
             );
             expect([401, 403], 'no-nonce write is rejected at the auth boundary').toContain(resp.status());
@@ -540,7 +542,7 @@ test.describe('Advanced Leave lifecycle — boundaries + known bugs (pro)', () =
         );
         const [resp, body] = await api.post(
             endPoints.leaveEntitlements,
-            { data: { employee_id: EMP, policy: POL, days: 20, start_date: '2026-01-01', end_date: '2026-12-31' } },
+            { data: { employee_id: EMP, policy: POL, days: 20, start_date: `${YEAR}-01-01`, end_date: `${YEAR}-12-31` } },
             false,
         );
         // Documented LEAVE-BUG-2 is a 500; we do not hard-assert the exact code, but
