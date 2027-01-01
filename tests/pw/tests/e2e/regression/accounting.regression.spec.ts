@@ -369,10 +369,10 @@ test.describe('Send Mail reports failures and honours Attach as PDF (wp-erp#1680
         }
     });
 
-    test('no recipient is reported as a 500 error, not a 200 success', { tag: ['@lite', '@accounting', '@admin'] }, () => {
+    test('no recipient is refused as a 400 error, not a 200 success', { tag: ['@lite', '@accounting', '@admin'] }, () => {
         const r = sendPdf({ receiver: [], message: 'pw body', attachment: false });
-        expect(r.status).toBe(500);
-        expect(r.data.code).toBe('rest_mail_not_sent');
+        expect(r.status).toBe(400);
+        expect(r.data.code).toBe('rest_mail_no_receiver');
         expect(r.mail).toHaveLength(0);
     });
 

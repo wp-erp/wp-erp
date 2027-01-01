@@ -709,7 +709,31 @@ test.describe('Department and designation titles are sanitised and escaped (wp-e
     test.describe('admin list screens', () => {
         test.use({ storageState: data.auth.adminFile });
 
-        // HR opens in the new interface by default; its lists are paged, so search for this run's row.
+        // These lists are checked in the new HR interface. Force it for the two tests, skip the
+        // one-time welcome for the admin, and put both back afterwards.
+        let engine: { prev: string | null; welcomed: boolean } | undefined;
+
+        test.beforeAll(() => {
+            engine = phpJson(String.raw`
+global $wpdb;
+$prev = $wpdb->get_var( "SELECT option_value FROM {$wpdb->options} WHERE option_name = 'erp_hr_ui_engine'" );
+update_option( 'erp_hr_ui_engine', 'react' );
+$welcomed = ! get_user_meta( 1, 'erp_hr_ui_welcomed', true );
+if ( $welcomed ) { update_user_meta( 1, 'erp_hr_ui_welcomed', time() ); }
+pw_out( [ 'prev' => $prev, 'welcomed' => $welcomed ] );
+`);
+        });
+
+        test.afterAll(() => {
+            if (!engine) return;
+            php(String.raw`
+$prev = ${phpStr(engine.prev)};
+if ( is_string( $prev ) && '' !== $prev ) { update_option( 'erp_hr_ui_engine', $prev ); } else { delete_option( 'erp_hr_ui_engine' ); }
+if ( ${engine.welcomed ? 'true' : 'false'} ) { delete_user_meta( 1, 'erp_hr_ui_welcomed' ); }
+`);
+        });
+
+        // The lists are paged, so search for this run's row.
         async function assertEscaped(page: Page, route: string, markerId: string, text: string) {
             const res = await page.goto(toPath(`wp-admin/admin.php?page=erp-hr#${route}`), { waitUntil: 'domcontentloaded' });
             expect(res?.status()).toBeLessThan(500);

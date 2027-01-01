@@ -60,6 +60,9 @@ async function q(sql: string, params: unknown[] = []): Promise<any[]> {
 // ─── fixtures ─────────────────────────────────────────────────────────────────
 type Seed = {
     tag: string;
+    engine_set?: number;
+    engine_prev?: string | null;
+    welcomed?: number[];
     error?: string;
     staff: number;
     staff_name: string;
@@ -145,13 +148,17 @@ $wpdb->insert( "{$p}erp_hr_leave_entitlements", [
     'day_in' => 10, 'day_out' => 0, 'description' => "pw $tag", 'f_year' => $o['fy'], 'created_at' => $now, 'updated_at' => $now,
 ] );
 
-// Two working days inside the leave year, looking back from today so a year end never cuts them off.
+// Two working days inside the leave year and this calendar year (the request list opens on the
+// current year): nearest to today, whichever side of it they fall on.
 $fy_row = $wpdb->get_row( $wpdb->prepare( "SELECT start_date, end_date FROM {$p}erp_hr_financial_years WHERE id = %d", $o['fy'] ) );
 $days   = [];
 $cursor = erp_current_datetime()->setTime( 12, 0, 0 );
-for ( $i = 0; $i < 30 && count( $days ) < 2; $i++ ) {
-    $d  = $cursor->modify( "-$i days" );
+$year   = $cursor->format( 'Y' );
+for ( $n = 0; $n < 60 && count( $days ) < 2; $n++ ) {
+    $i  = (int) ceil( $n / 2 ) * ( $n % 2 ? 1 : -1 );
+    $d  = $cursor->modify( ( $i >= 0 ? '+' : '' ) . "$i days" );
     $ts = $d->getTimestamp();
+    if ( $d->format( 'Y' ) !== $year ) { continue; }
     if ( $ts < (int) $fy_row->start_date || $ts > (int) $fy_row->end_date ) { continue; }
     if ( in_array( (int) $d->format( 'N' ), [ 5, 6, 7 ], true ) ) { continue; }
     if ( function_exists( 'erp_hr_leave_get_holiday_between_date_range' ) ) {
@@ -195,6 +202,18 @@ if ( $o['invoice'] ) {
     $o['invoice_url']        = add_query_arg( [ 'query' => 'readonly_invoice', 'trans_id' => $o['invoice'], 'auth' => $hash ], home_url( '/' ) );
     $o['invoice_forged_url'] = add_query_arg( [ 'query' => 'readonly_invoice', 'trans_id' => $o['invoice'], 'auth' => strrev( $hash ) ], home_url( '/' ) );
 }
+// The story is told in the new HR interface. Force it for the run and skip its one-time welcome;
+// both are put back in cleanup.
+$o['engine_prev'] = $wpdb->get_var( "SELECT option_value FROM {$wpdb->options} WHERE option_name = 'erp_hr_ui_engine'" );
+$o['engine_set']  = 1;
+update_option( 'erp_hr_ui_engine', 'react' );
+$o['welcomed'] = [];
+foreach ( get_users( [ 'fields' => 'ID', 'number' => 50 ] ) as $uid ) {
+    if ( ! get_user_meta( $uid, 'erp_hr_ui_welcomed', true ) ) {
+        update_user_meta( $uid, 'erp_hr_ui_welcomed', time() );
+        $o['welcomed'][] = (int) $uid;
+    }
+}
 pw_out( $o );
 `;
 
@@ -206,6 +225,10 @@ global $wpdb;
 $p = $wpdb->prefix;
 $s = ${phpStr(s)};
 $id = function ( $k ) use ( $s ) { return isset( $s[ $k ] ) ? (int) $s[ $k ] : 0; };
+if ( ! empty( $s['engine_set'] ) ) {
+    if ( isset( $s['engine_prev'] ) && '' !== (string) $s['engine_prev'] ) { update_option( 'erp_hr_ui_engine', (string) $s['engine_prev'] ); } else { delete_option( 'erp_hr_ui_engine' ); }
+    foreach ( (array) ( $s['welcomed'] ?? [] ) as $uid ) { delete_user_meta( (int) $uid, 'erp_hr_ui_welcomed' ); }
+}
 $tag = isset( $s['tag'] ) ? (string) $s['tag'] : '';
 if ( ! preg_match( '/^pwwf[a-z]{6}$/', $tag ) ) { pw_out( [ 'ok' => false ] ); return; }
 $like = '%' . $wpdb->esc_like( $tag ) . '%';
@@ -286,8 +309,11 @@ async function pickDay(page: Page, field: string, day: string): Promise<void> {
     await dialog.locator(field).click();
     const grid = page.getByRole('grid');
     await grid.waitFor({ state: 'visible', timeout: 15_000 });
+    // Changing year or month slides the old month out; wait until only the new one is left.
     await page.getByLabel('Choose the Year').selectOption(String(date.getFullYear()));
+    await expect(page.getByLabel('Choose the Month')).toHaveCount(1, { timeout: 15_000 });
     await page.getByLabel('Choose the Month').selectOption({ index: date.getMonth() });
+    await expect(page.getByLabel('Choose the Month')).toHaveCount(1, { timeout: 15_000 });
     await page.getByRole('button', { name: label }).click();
     await expect(dialog.locator(field)).toHaveValue(day, { timeout: 15_000 });
     // The calendar closes on its own once a day is chosen. Escape is not used here: with the
