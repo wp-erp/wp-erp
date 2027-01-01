@@ -97,6 +97,7 @@ type Seed = {
     ss_admin: number;
     ss_agent: number;
     activity: number;
+    activity_agent: number;
     group: number;
     sub_a: number;
     sub_b: number;
@@ -265,6 +266,12 @@ $wpdb->insert( "{$p}erp_crm_customer_activities", [
     'created_at' => current_time( 'mysql' ), 'updated_at' => current_time( 'mysql' ),
 ] );
 $o['activity'] = (int) $wpdb->insert_id;
+$wpdb->insert( "{$p}erp_crm_customer_activities", [
+    'user_id' => $o['contact_agent'], 'type' => 'log_activity', 'message' => "PW-OWN-SCHEDULE $tag", 'email_subject' => '', 'log_type' => 'meeting',
+    'start_date' => current_time( 'mysql' ), 'end_date' => current_time( 'mysql' ), 'created_by' => 1, 'extra' => '', 'sent_notification' => 0,
+    'created_at' => current_time( 'mysql' ), 'updated_at' => current_time( 'mysql' ),
+] );
+$o['activity_agent'] = (int) $wpdb->insert_id;
 $wpdb->insert( "{$p}erp_crm_contact_group", [ 'name' => "pw group $tag", 'description' => '', 'private' => 0, 'created_at' => current_time( 'mysql' ), 'updated_at' => current_time( 'mysql' ) ] );
 $o['group'] = (int) $wpdb->insert_id;
 foreach ( [ 'a' => 'contact_admin', 'b' => 'contact_agent' ] as $k => $c ) {
@@ -321,7 +328,7 @@ if ( $id( 'created_fy' ) ) { $del( 'erp_hr_financial_years', 'id', [ $id( 'fy' )
 $del( 'erp_hr_employee_history', 'id', [ $id( 'hist_own' ), $id( 'hist_victim' ) ] );
 $del( 'erp_hr_employee_performance', 'id', [ $id( 'perf_victim' ), $id( 'perf_sub' ) ] );
 $del( 'erp_crm_save_search', 'id', [ $id( 'ss_admin' ), $id( 'ss_agent' ) ] );
-$del( 'erp_crm_customer_activities', 'id', [ $id( 'activity' ) ] );
+$del( 'erp_crm_customer_activities', 'id', [ $id( 'activity' ), $id( 'activity_agent' ) ] );
 $del( 'erp_crm_contact_subscriber', 'group_id', [ $id( 'group' ) ] );
 $del( 'erp_crm_contact_group', 'id', [ $id( 'group' ) ] );
 $del( 'erp_people_type_relations', 'people_id', [ $id( 'contact_admin' ), $id( 'contact_agent' ) ] );
@@ -480,8 +487,20 @@ test.describe('Security audit hardening (wp-erp#1676)', () => {
         });
     }
 
-    test('CRM agent can read schedule details', TAGS('@crm', '@agent'), async () => {
-        const { body } = await ajax('crmAgent', { action: 'erp-crm-get-single-schedule-details', id: S.activity }, 'wp-erp-crm-nonce');
+    test('CRM agent can read a schedule on a contact of theirs', TAGS('@crm', '@agent'), async () => {
+        const { body } = await ajax('crmAgent', { action: 'erp-crm-get-single-schedule-details', id: S.activity_agent }, 'wp-erp-crm-nonce');
+        expect(succeeded(body), body.slice(0, 200)).toBe(true);
+        expect(body).toContain(`PW-OWN-SCHEDULE ${S.tag}`);
+    });
+
+    test("CRM agent cannot read a schedule on a colleague's contact", TAGS('@crm', '@agent'), async () => {
+        const { status, body } = await ajax('crmAgent', { action: 'erp-crm-get-single-schedule-details', id: S.activity }, 'wp-erp-crm-nonce');
+        expect(refused(status, body), body.slice(0, 200)).toBe(true);
+        expect(body).not.toContain(SECRET.activity());
+    });
+
+    test('CRM manager can read any schedule', TAGS('@crm', '@manager'), async () => {
+        const { body } = await ajax('crmManager', { action: 'erp-crm-get-single-schedule-details', id: S.activity }, 'wp-erp-crm-nonce');
         expect(succeeded(body), body.slice(0, 200)).toBe(true);
         expect(body).toContain(SECRET.activity());
     });
@@ -690,24 +709,48 @@ test.describe('Department and designation titles are sanitised and escaped (wp-e
     test.describe('admin list screens', () => {
         test.use({ storageState: data.auth.adminFile });
 
-        async function assertEscaped(page: Page, url: string, markerId: string, text: string) {
-            const res = await page.goto(toPath(url), { waitUntil: 'domcontentloaded' });
+        // These lists are checked in the new HR interface. Force it for the two tests, skip the
+        // one-time welcome for the admin, and put both back afterwards.
+        let engine: { prev: string | null; welcomed: boolean; react_ui: boolean } | undefined;
+
+        test.beforeAll(() => {
+            engine = phpJson(String.raw`
+global $wpdb;
+$prev = $wpdb->get_var( "SELECT option_value FROM {$wpdb->options} WHERE option_name = 'erp_hr_ui_engine'" );
+update_option( 'erp_hr_ui_engine', 'react' );
+$welcomed = ! get_user_meta( 1, 'erp_hr_ui_welcomed', true );
+if ( $welcomed ) { update_user_meta( 1, 'erp_hr_ui_welcomed', time() ); }
+pw_out( [ 'prev' => $prev, 'welcomed' => $welcomed, 'react_ui' => file_exists( WPERP_HRM_PATH . '/assets/dist-react/employees.asset.php' ) ] );
+`);
+        });
+
+        test.afterAll(() => {
+            if (!engine) return;
+            php(String.raw`
+$prev = ${phpStr(engine.prev)};
+if ( is_string( $prev ) && '' !== $prev ) { update_option( 'erp_hr_ui_engine', $prev ); } else { delete_option( 'erp_hr_ui_engine' ); }
+if ( ${engine.welcomed ? 'true' : 'false'} ) { delete_user_meta( 1, 'erp_hr_ui_welcomed' ); }
+`);
+        });
+
+        // The lists are paged, so search for this run's row.
+        async function assertEscaped(page: Page, route: string, markerId: string, text: string) {
+            // The new interface is a separate build (npm run build:react); without it these lists do not exist.
+            test.skip(!engine?.react_ui, 'the new HR interface bundle (modules/hrm/assets/dist-react) is not built on this site');
+            const res = await page.goto(toPath(`wp-admin/admin.php?page=erp-hr#${route}`), { waitUntil: 'domcontentloaded' });
             expect(res?.status()).toBeLessThan(500);
+            await page.locator('#wpbody-content').getByPlaceholder(/search/i).first().fill(S.tag);
+            await expect(page.locator('#wpbody-content table tbody tr', { hasText: text }).first()).toBeVisible({ timeout: 30_000 });
             await expect(page.locator(`#${markerId}`), 'stored markup is not rendered as HTML').toHaveCount(0);
-            await expect(page.getByText(text).first()).toBeVisible();
+            expect(await page.evaluate(() => (window as unknown as { __pwxss?: number }).__pwxss), 'stored handler did not run').toBeUndefined();
         }
 
         test('designation list escapes a stored title', TAGS('@hrm', '@admin'), async ({ page }) => {
-            // The list is 20 per page by title, so open the page the stored row lands on
-            const before = await q(`SELECT COUNT(*) AS n FROM ${P}erp_hr_designations WHERE title < ?`, [`PwDesig ${S.tag}`]);
-            const paged = Math.floor(Number(before[0]?.n ?? 0) / 20) + 1;
-            await assertEscaped(page, `wp-admin/admin.php?page=erp-hr&section=people&sub-section=designation&paged=${paged}`, `pwxss${S.tag}desig`, `PwDesig ${S.tag}`);
+            await assertEscaped(page, '/designations', `pwxss${S.tag}desig`, `PwDesig ${S.tag}`);
         });
 
-        test('announcement list escapes department and designation names', TAGS('@hrm', '@admin'), async ({ page }) => {
-            await assertEscaped(page, 'wp-admin/admin.php?page=erp-hr&section=people&sub-section=announcement', `pwxss${S.tag}dept`, `PwDept ${S.tag}`);
-            await expect(page.locator(`#pwxss${S.tag}desig`)).toHaveCount(0);
-            await expect(page.getByText(`PwDesig ${S.tag}`).first()).toBeVisible();
+        test('department list escapes a stored title', TAGS('@hrm', '@admin'), async ({ page }) => {
+            await assertEscaped(page, '/departments', `pwxss${S.tag}dept`, `PwDept ${S.tag}`);
         });
     });
 });

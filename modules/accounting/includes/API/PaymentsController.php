@@ -87,7 +87,7 @@ class PaymentsController extends \WeDevs\ERP\API\REST_Controller {
                     'callback'            => [ $this, 'void_payment' ],
                     'args'                => [],
                     'permission_callback' => function ( $request ) {
-                        return current_user_can( 'erp_ac_create_sales_payment' );
+                        return current_user_can( 'erp_ac_publish_sales_payment' );
                     },
                 ],
             ]
@@ -218,6 +218,12 @@ class PaymentsController extends \WeDevs\ERP\API\REST_Controller {
             return new WP_Error( 'rest_payment_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
         }
 
+        $guard = erp_acct_guard_voucher( $id, [ 'payment', 'return_payment' ], 'edit' );
+
+        if ( is_wp_error( $guard ) ) {
+            return $guard;
+        }
+
         $payment_data = $this->prepare_item_for_database( $request );
 
         $items      = $request['line_items'];
@@ -259,6 +265,12 @@ class PaymentsController extends \WeDevs\ERP\API\REST_Controller {
 
         if ( empty( $id ) ) {
             return new WP_Error( 'rest_payment_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
+        }
+
+        $guard = erp_acct_guard_voucher( $id, [ 'payment', 'return_payment' ], 'void' );
+
+        if ( is_wp_error( $guard ) ) {
+            return $guard;
         }
 
         erp_acct_void_payment( $id );
@@ -364,7 +376,7 @@ class PaymentsController extends \WeDevs\ERP\API\REST_Controller {
         }
 
         if ( isset( $request['attachments'] ) ) {
-            $prepared_item['attachments'] = maybe_serialize( $request['attachments'] );
+            $prepared_item['attachments'] = maybe_serialize( erp_acct_sanitize_attachments( $request['attachments'] ) );
         }
 
         if ( isset( $request['billing_address'] ) ) {

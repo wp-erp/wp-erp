@@ -179,6 +179,22 @@ class Transport {
 
 		$replies = [];
 
+		// Each entry is a full tool call. Without a ceiling one request could
+		// queue thousands of them.
+		if ( count( $message ) > 25 ) {
+			return new WP_REST_Response(
+				[
+					'jsonrpc' => '2.0',
+					'id'      => null,
+					'error'   => [
+						'code'    => -32600,
+						'message' => 'Too many messages in one batch. Send 25 or fewer.',
+					],
+				],
+				400
+			);
+		}
+
 		foreach ( $message as $item ) {
 			// A batch may contain anything a client chose to send, so an
 			// entry that is not a message is skipped rather than trusted.
@@ -332,6 +348,10 @@ class Transport {
 	 */
 	private function authenticate( WP_REST_Request $request ) {
 		$header = (string) $request->get_header( 'authorization' );
+
+		if ( ! OAuth::is_secure_enough() ) {
+			return $this->unauthorized( __( 'This site does not use https, so access tokens are not accepted.', 'erp' ) );
+		}
 
 		if ( ! preg_match( '/^Bearer\s+(\S+)$/i', trim( $header ), $matches ) ) {
 			return $this->unauthorized( __( 'A bearer token is required.', 'erp' ) );

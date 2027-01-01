@@ -36,6 +36,7 @@
     "test": "playwright test",
     "test:e2e": "NO_SETUP=true playwright test --project=e2e_tests",
     "test:api": "playwright test --config=api.config.ts",
+    "test:php": "wp-env run tests-cli --env-cwd=wp-content/plugins/wp-erp vendor/bin/phpunit",
     "test:headed": "playwright test --headed",
     "test:ui": "playwright test --ui",
     "test:debug": "playwright test --debug",

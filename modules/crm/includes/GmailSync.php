@@ -235,9 +235,8 @@ class GmailSync {
 
             $file = wp_check_filetype( $name );
 
-            if ( file_exists( $dir . $name ) ) {
-                $name = uniqid() . '.' . $file['ext'];
-            }
+            // Unguessable name, as for uploads made from the CRM screens
+            $name = strtolower( wp_generate_password( 20, false ) ) . ( ! empty( $file['ext'] ) ? '.' . $file['ext'] : '' );
 
             // Make sure the resolved destination stays inside the CRM attachment directory.
             $destination = wp_normalize_path( $dir . $name );
@@ -368,6 +367,12 @@ class GmailSync {
 
                 $message_id       = $matches[1];
                 $message_id_parts = explode( '.', $message_id );
+
+                // Anyone can send an email to the inbox and write any ids into
+                // its References header
+                if ( ! erp_crm_is_trusted_inbound_email( $email, $message_id_parts ) ) {
+                    continue;
+                }
 
                 $email['hash'] = $message_id_parts[0];
                 $email['cid']  = $message_id_parts[1];

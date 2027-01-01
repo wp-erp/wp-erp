@@ -253,10 +253,16 @@ class Subscription {
             $this->send_error( [ 'msg' => __( 'Error: Nonce verification failed', 'erp' ) ] );
         }
 
-        // Check permission
-        if ( ! ( current_user_can( erp_crm_get_manager_role() ) || current_user_can( erp_crm_get_agent_role() ) ) ) {
-            $this->send_error( [ 'msg' => __( 'You do not have sufficient permissions to do this action', 'erp' ) ] );
+        // This is the public sign-up form, so there is no capability to check.
+        // What a visitor may do is fixed by the checks below instead.
+        $throttle = 'erp_crm_subs_' . md5( isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '' );
+        $attempts = (int) get_transient( $throttle );
+
+        if ( $attempts >= (int) apply_filters( 'erp_subscription_form_max_attempts', 10 ) ) {
+            $this->send_error( [ 'msg' => __( 'Too many requests. Please try again later.', 'erp' ) ] );
         }
+
+        set_transient( $throttle, $attempts + 1, 10 * MINUTE_IN_SECONDS );
 
         // validations
         if ( empty( $_POST['form_data'] ) ) {
@@ -274,17 +280,53 @@ class Subscription {
             $this->send_error( [ 'msg' => __( 'Invalid operation', 'erp' ) ] );
         }
 
+        // The groups and life stage are hidden fields the site owner chose.
+        // They are signed when the form is printed, so a visitor cannot swap
+        // in another group or life stage.
+        $life_stage = isset( $form_data['life_stage'] ) ? (string) $form_data['life_stage'] : '';
+        $signature  = isset( $form_data['sig'] ) ? (string) $form_data['sig'] : '';
+
+        if ( ! hash_equals( self::sign_form( $form_data['groups'], $life_stage ), $signature ) ) {
+            $this->send_error( [ 'msg' => __( 'Invalid operation', 'erp' ) ] );
+        }
+
+        // Only code may force a subscription past the confirmation email.
+        unset( $form_data['force_subscribe_to'], $form_data['sig'] );
+
+        $success_msg = apply_filters( 'erp_subscription_form_success_message', __( 'Thank you! Your sign-up request was successful. Please check your email inbox to confirm.', 'erp' ) );
+
+        // An address that already belongs to a vendor, customer or employee
+        // record is left alone, and the visitor is told nothing about it.
+        $existing = erp_get_people_by( 'email', strtolower( trim( $form_data['contact']['email'] ) ) );
+
+        if ( ! empty( $existing ) && ! is_wp_error( $existing ) && ! in_array( 'contact', (array) $existing->types, true ) ) {
+            $this->send_success( [ 'msg' => $success_msg ] );
+        }
+
         $success = $this->create_subsciber( $form_data );
 
         if ( is_wp_error( $success ) ) {
             $this->send_error( [ 'msg' => $success->get_error_message() ] );
-        } elseif ( 'already-subscribed' === $success ) {
-            $this->send_success( [ 'msg' => __( 'You are already subscribed. Thank you!', 'erp' ) ] );
         }
 
-        $success_msg = apply_filters( 'erp_subscription_form_success_message', __( 'Thank you! Your sign-up request was successful. Please check your email inbox to confirm.', 'erp' ) );
-
+        // Same answer whether or not the address was already subscribed, so
+        // the form cannot be used to find out who is on a list.
         $this->send_success( [ 'msg' => $success_msg ] );
+    }
+
+    /**
+     * Sign the hidden fields of a sign-up form
+     *
+     * @param array  $groups     Contact group ids the form subscribes to
+     * @param string $life_stage Life stage the form assigns, if any
+     *
+     * @return string
+     */
+    public static function sign_form( $groups, $life_stage = '' ) {
+        $groups = array_values( array_unique( array_filter( array_map( 'absint', (array) $groups ) ) ) );
+        sort( $groups );
+
+        return hash_hmac( 'sha256', implode( ',', $groups ) . '|' . (string) $life_stage, wp_salt( 'nonce' ) );
     }
 
     /**
@@ -399,7 +441,7 @@ class Subscription {
                 'group_id' => $group_id,
             ] )->first();
 
-            $hash = sha1( microtime() . 'erp-subscription-form' . $group_id . $contact_id );
+            $hash = bin2hex( random_bytes( 20 ) );
 
             if ( empty( $existing_subscriber ) ) {
                 $status = $is_double_optin_enabled ? 'unconfirmed' : 'subscribe';
@@ -647,7 +689,7 @@ class Subscription {
         $contact = new Contact( $people_id );
 
         if ( ! $contact->hash ) {
-            $hash = sha1( microtime() . 'erp-confirm-subscription' . $people_id );
+            $hash = bin2hex( random_bytes( 20 ) );
             $contact->update_contact_hash( $hash );
         }
     }
@@ -817,7 +859,7 @@ class Subscription {
             $this->send_error( [ 'msg' => __( 'Invalid operation', 'erp' ) ] );
         } else {
             parse_str( wp_unslash( $_POST['form_data'] ), $form_data );
-            $form_data = map_deep( 'sanitize_text_field', $form_data );
+            $form_data = map_deep( $form_data, 'sanitize_text_field' );
         }
 
         if ( empty( $form_data['id'] ) ) {

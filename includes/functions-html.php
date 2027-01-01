@@ -158,7 +158,7 @@ function erp_html_form_input( $args = [] ) {
                 echo '<select ' . wp_kses_post( implode( ' ', $custom_attributes ) ) . '>';
 
                 foreach ( $field['options'] as $key => $value ) {
-                    printf( "<option value='%s'%s>%s</option>\n", esc_attr( $key ), selected( $field['value'], esc_attr( $key ), false ), esc_html( $value ) );
+                    printf( "<option value='%s'%s>%s</option>\n", esc_attr( $key ), selected( $field['value'], esc_attr( $key ), false ), erp_esc_template_html( $value ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
                 }
                 echo '</select>';
             }
@@ -210,7 +210,7 @@ function erp_html_form_input( $args = [] ) {
                 }
 
                 echo '<input type="checkbox" ' . esc_attr( $checked ) . ' id="' . esc_attr( $field_attributes['id'] ) . '-' . esc_attr( $key ) . '" value="' . esc_attr( $key ) . '" ' . wp_kses_post( implode( ' ', $custom_attributes ) ) . ' />';
-                echo '<span class="checkbox-value">' . wp_kses_post( $value ) . '</span>';
+                echo '<span class="checkbox-value">' . erp_neutralize_template_tags( wp_kses_post( $value ) ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
                 echo '</label>';
             }
             echo '</span>';
@@ -237,7 +237,7 @@ function erp_html_form_input( $args = [] ) {
                     // text is a styleable element and clicking it selects the radio.
                     echo '<label for="' . esc_attr( $option_id ) . '">';
                     echo '<input type="radio" ' . checked( $field['value'], $key, false ) . ' id="' . esc_attr( $option_id ) . '" value="' . esc_attr( $key ) . '" ' . wp_kses_post( implode( ' ', $option_attributes ) ) . ' />';
-                    echo '<span class="checkbox-value">' . esc_html( $value ) . '</span>';
+                    echo '<span class="checkbox-value">' . erp_esc_template_html( $value ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
                     echo '</label>&nbsp;';
                 }
             }
@@ -319,6 +319,33 @@ function erp_html_form_input( $args = [] ) {
 }
 
 /**
+ * Turn the braces in a string into entities
+ *
+ * Forms are printed inside JavaScript template blocks, where `{{ ... }}` is
+ * evaluated as code when the template is rendered. HTML escaping leaves braces
+ * alone, so stored text such as a display name could run script in the browser
+ * of whoever opens the form. As entities they are shown and never evaluated.
+ *
+ * @param string $html Already escaped HTML
+ *
+ * @return string
+ */
+function erp_neutralize_template_tags( $html ) {
+    return str_replace( [ '{', '}' ], [ '&#123;', '&#125;' ], (string) $html );
+}
+
+/**
+ * Escape text for HTML that may be printed inside a JavaScript template block
+ *
+ * @param string $text
+ *
+ * @return string
+ */
+function erp_esc_template_html( $text ) {
+    return erp_neutralize_template_tags( esc_html( (string) $text ) );
+}
+
+/**
  * Generate an HTML dropdown option by provided values
  *
  * @param array  $values
@@ -332,7 +359,7 @@ function erp_html_generate_dropdown( $values = [], $selected = null ) {
     if ( $values ) {
         foreach ( $values as $key => $label ) {
             $label = ucwords( $label );
-            $dropdown .= sprintf( "<option value='%s'%s>%s</option>\n", $key, selected( $selected, $key, false ), $label );
+            $dropdown .= sprintf( "<option value='%s'%s>%s</option>\n", esc_attr( $key ), selected( $selected, $key, false ), erp_esc_template_html( $label ) );
         }
     }
 

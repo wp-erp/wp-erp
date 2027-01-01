@@ -259,7 +259,8 @@ class Ajax {
 		$email_id   = ! empty( $_REQUEST['id'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['id'] ) ) : '';
 		$is_enabled = isset( $_REQUEST['is_enable'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['is_enable'] ) ) : null;
 
-		if ( empty( $email_id ) ) {
+		// The id is used as an option name, so it must be an email settings one
+		if ( empty( $email_id ) || 0 !== strpos( $email_id, 'erp_email_settings_' ) ) {
 			$this->send_error( __( 'Invalid email template ID', 'erp' ) );
 		}
 
@@ -299,7 +300,7 @@ class Ajax {
 		$option_id    = ! empty( $_REQUEST['option_id'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['option_id'] ) ) : '';
 		$option_value = ! empty( $_REQUEST['option_value'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['option_value'] ) ) : '';
 
-		if ( ! empty( $option_id ) ) {
+		if ( ! empty( $option_id ) && 0 === strpos( $option_id, 'erp_email_settings_' ) ) {
 			$email_option = get_option( $option_id, array() );
 
 			$email_option              = is_array( $email_option ) ? $email_option : array();
@@ -621,7 +622,6 @@ class Ajax {
 						'https://wperp.com/',
 						array(
 							'timeout'   => 15,
-							'sslverify' => false,
 							'body'      => $api_params,
 						)
 					);

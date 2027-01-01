@@ -88,7 +88,7 @@ class InvoicesController extends REST_Controller {
                     'callback'            => [ $this, 'void_invoice' ],
                     'args'                => $this->get_collection_params(),
                     'permission_callback' => function ( $request ) {
-                        return current_user_can( 'erp_ac_create_sales_invoice' );
+                        return current_user_can( 'erp_ac_publish_sales_invoice' );
                     },
                 ],
             ]
@@ -258,7 +258,7 @@ class InvoicesController extends REST_Controller {
         $invoice_data['tax_rate_id']     = $request['tax_rate_id'];
         $invoice_data['tax']             = $item_tax_total;
         $invoice_data['amount']          = $item_total;
-        $invoice_data['attachments']     = maybe_serialize( $request['attachments'] );
+        $invoice_data['attachments']     = maybe_serialize( erp_acct_sanitize_attachments( $request['attachments'] ) );
         $additional_fields['namespace']  = $this->namespace;
         $additional_fields['rest_base']  = $this->rest_base;
 
@@ -290,6 +290,12 @@ class InvoicesController extends REST_Controller {
             return new WP_Error( 'rest_invoice_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
         }
 
+        $guard = erp_acct_guard_voucher( $id, [ 'invoice' ], 'edit' );
+
+        if ( is_wp_error( $guard ) ) {
+            return $guard;
+        }
+
         $can_edit = erp_acct_check_voucher_edit_state( $id );
 
         if ( ! $can_edit ) {
@@ -318,7 +324,7 @@ class InvoicesController extends REST_Controller {
         $invoice_data['tax_rate_id']     = $request['tax_rate_id'];
         $invoice_data['tax']             = $item_tax_total;
         $invoice_data['amount']          = $item_total;
-        $invoice_data['attachments']     = maybe_serialize( $request['attachments'] );
+        $invoice_data['attachments']     = maybe_serialize( erp_acct_sanitize_attachments( $request['attachments'] ) );
         $additional_fields['namespace']  = $this->namespace;
         $additional_fields['rest_base']  = $this->rest_base;
 
@@ -350,6 +356,12 @@ class InvoicesController extends REST_Controller {
 
         if ( empty( $id ) ) {
             return new WP_Error( 'rest_invoice_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
+        }
+
+        $guard = erp_acct_guard_voucher( $id, [ 'invoice' ], 'void' );
+
+        if ( is_wp_error( $guard ) ) {
+            return $guard;
         }
 
         $result = erp_acct_void_invoice( $id );
@@ -434,28 +446,8 @@ class InvoicesController extends REST_Controller {
      * @return WP_Error|WP_REST_Request
      */
     public function upload_attachments( $request ) {
-        $file_names     = isset( $_FILES['attachments']['name'] ) ? array_map( 'sanitize_file_name', (array) wp_unslash( $_FILES['attachments']['name'] ) ) : [];
-        $file_tmp_names = isset( $_FILES['attachments']['tmp_name'] ) ? array_map( 'sanitize_url', (array) wp_unslash( $_FILES['attachments']['tmp_name'] ) ) : [];
-        $file_types     = isset( $_FILES['attachments']['type'] ) ? array_map( 'sanitize_mime_type', (array) wp_unslash( $_FILES['attachments']['type'] ) ) : [];
-        $file_errors    = isset( $_FILES['attachments']['error'] ) ? array_map( 'sanitize_text_field', (array) wp_unslash( $_FILES['attachments']['error'] ) ) : [];
-        $file_sizes     = isset( $_FILES['attachments']['size'] ) ? array_map( 'sanitize_text_field', (array) wp_unslash( $_FILES['attachments']['size'] ) ) : [];
-        $uploaded_files = [];
-
-        if ( ! function_exists( 'wp_handle_upload' ) ) {
-            require_once ABSPATH . 'wp-admin/includes/file.php';
-        }
-
-        for ( $i = 0; $i < count( $file_names ); ++ $i ) {
-            $upload_data = [
-                'name'     => $file_names[ $i ],
-                'tmp_name' => $file_tmp_names[ $i ],
-                'type'     => $file_types[ $i ],
-                'error'    => $file_errors[ $i ],
-                'size'     => $file_sizes[ $i ],
-            ];
-
-            $uploaded_files[] = wp_handle_upload( $upload_data, [ 'test_form' => false ] );
-        }
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- each entry is checked by wp_handle_upload().
+        $uploaded_files = isset( $_FILES['attachments'] ) ? erp_acct_upload_attachments( $_FILES['attachments'] ) : [];
 
         $response = rest_ensure_response( $uploaded_files );
         $response->set_status( 200 );
@@ -546,7 +538,7 @@ class InvoicesController extends REST_Controller {
         }
 
         if ( isset( $request['attachments'] ) ) {
-            $prepared_item['attachments'] = maybe_serialize( $request['attachments'] );
+            $prepared_item['attachments'] = maybe_serialize( erp_acct_sanitize_attachments( $request['attachments'] ) );
         }
 
         if ( isset( $request['particulars'] ) ) {

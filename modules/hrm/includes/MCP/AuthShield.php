@@ -39,6 +39,13 @@ class AuthShield {
 	private $set_aside = [];
 
 	/**
+	 * Whether the token on this request verified, keyed by the token.
+	 *
+	 * @var array<string, bool>
+	 */
+	private $verified = [];
+
+	/**
 	 * Hook in.
 	 *
 	 * @return void
@@ -136,7 +143,18 @@ class AuthShield {
 			return false;
 		}
 
-		return (bool) preg_match( '/^Bearer\s+' . preg_quote( TokenManager::PREFIX, '/' ) . '\S+$/i', trim( $header ) );
+		if ( ! preg_match( '/^Bearer\s+(' . preg_quote( TokenManager::PREFIX, '/' ) . '\S+)$/i', trim( $header ), $matches ) ) {
+			return false;
+		}
+
+		// Looking like one of our tokens is not enough. Another plugin's
+		// refusal is only set aside for a token that really is ours and still
+		// works; a made-up string with the right prefix gets no such favour.
+		if ( ! array_key_exists( $matches[1], $this->verified ) ) {
+			$this->verified = [ $matches[1] => null !== ( new TokenManager() )->verify( $matches[1] ) ];
+		}
+
+		return $this->verified[ $matches[1] ];
 	}
 
 	/**

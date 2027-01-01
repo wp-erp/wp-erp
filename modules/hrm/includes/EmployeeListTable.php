@@ -250,7 +250,7 @@ class EmployeeListTable extends \WP_List_Table {
         }
         $actions = apply_filters( 'erp_employee_row_actions', $actions, $employee->get_user_id() );
 
-        return sprintf( '%4$s <a href="%3$s"><strong>%1$s</strong></a> %2$s', $employee->get_full_name(), $this->row_actions( $actions ), erp_hr_url_single_employee( $employee->get_user_id() ), $employee->get_avatar() );
+        return sprintf( '%4$s <a href="%3$s"><strong>%1$s</strong></a> %2$s', esc_html( $employee->get_full_name() ), $this->row_actions( $actions ), esc_url( erp_hr_url_single_employee( $employee->get_user_id() ) ), $employee->get_avatar() );
     }
 
     /**

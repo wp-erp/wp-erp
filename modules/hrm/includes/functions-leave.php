@@ -799,6 +799,10 @@ function erp_hr_leave_get_policies( $args = [] ) {
         // id, and two policies sharing a type reported the same id. Anything keyed
         // on that id (edit, duplicate, delete) would act on the wrong policy.
         // Scope the star to the policies table; the join stays for the ORDER BY.
+        // orderby arrives from the list table's query string
+        $args['orderby'] = erp_sanitize_sql_column( $args['orderby'], 'id' );
+        $args['order']   = erp_sanitize_sql_order( $args['order'], 'ASC' );
+
         if ( $args['orderby'] === 'name' ) {
             $policies = $policies
                         ->select( \WeDevs\ORM\Eloquent\Facades\DB::raw( "SQL_CALC_FOUND_ROWS {$wpdb->prefix}erp_hr_leave_policies.*" ) )
@@ -962,7 +966,7 @@ function erp_hr_get_holidays( $args = [] ) {
             $holidays = erp_array_to_object(
                 $holiday_results->skip( $args['offset'] )
                     ->take( $args['number'] )
-                    ->orderBy( $args['orderby'], $args['order'] )
+                    ->orderBy( erp_sanitize_sql_column( $args['orderby'], 'created_at' ), erp_sanitize_sql_order( $args['order'], 'DESC' ) )
                     ->get()
                     ->toArray()
             );
@@ -3389,7 +3393,19 @@ function erp_hr_save_leave_attachment( $request_id, $request, $leaves ) {
 
     $uploader = new \WeDevs\ERP\Uploader();
 
-    for ( $i = 0; $i < count( $file_names ); ++ $i ) {
+    /**
+     * Filters how many documents one leave request may carry.
+     *
+     * @param int $max Default 5.
+     */
+    $max_files = max( 1, (int) apply_filters( 'erp_hr_leave_max_attachments', 5 ) );
+    $max_bytes = wp_max_upload_size();
+
+    for ( $i = 0; $i < min( count( $file_names ), $max_files ); ++ $i ) {
+        if ( $max_bytes && (int) $file_sizes[ $i ] > $max_bytes ) {
+            continue;
+        }
+
         $fileinfo = wp_check_filetype_and_ext( $file_tmp_names[ $i ], $file_names[ $i ] );
 
         if ( ! $fileinfo['ext'] || ! $fileinfo['type'] || 0 !== (int) $file_errors[ $i ] ) {

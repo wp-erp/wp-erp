@@ -220,6 +220,12 @@ class PayPurchasesController extends \WeDevs\ERP\API\REST_Controller {
             return new WP_Error( 'rest_pay_purchase_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
         }
 
+        $guard = erp_acct_guard_voucher( $id, [ 'pay_purchase', 'receive_pay_purchase' ], 'edit' );
+
+        if ( is_wp_error( $guard ) ) {
+            return $guard;
+        }
+
         $pay_purchase_data = $this->prepare_item_for_database( $request );
 
         $items      = $request['purchase_details'];
@@ -255,6 +261,12 @@ class PayPurchasesController extends \WeDevs\ERP\API\REST_Controller {
 
         if ( empty( $id ) ) {
             return new WP_Error( 'rest_pay_purchase_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
+        }
+
+        $guard = erp_acct_guard_voucher( $id, [ 'pay_purchase', 'receive_pay_purchase' ], 'void' );
+
+        if ( is_wp_error( $guard ) ) {
+            return $guard;
         }
 
         $item = erp_acct_get_pay_purchase( $id );
@@ -350,7 +362,7 @@ class PayPurchasesController extends \WeDevs\ERP\API\REST_Controller {
         }
 
         if ( isset( $request['attachments'] ) ) {
-            $prepared_item['attachments'] = maybe_serialize( $request['attachments'] );
+            $prepared_item['attachments'] = maybe_serialize( erp_acct_sanitize_attachments( $request['attachments'] ) );
         }
 
         if ( isset( $request['billing_address'] ) ) {

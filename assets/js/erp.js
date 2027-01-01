@@ -1,3 +1,17 @@
+if ( typeof window.wperpEscHtml !== 'function' ) {
+    /**
+     * Escape a value for use in HTML text or a quoted attribute.
+     */
+    window.wperpEscHtml = function( value ) {
+        return String( value === null || typeof value === 'undefined' ? '' : value )
+            .replace( /&/g, '&amp;' )
+            .replace( /</g, '&lt;' )
+            .replace( />/g, '&gt;' )
+            .replace( /"/g, '&quot;' )
+            .replace( /'/g, '&#039;' );
+    };
+}
+
 /* jshint devel:true */
 /* global wpErpCountries */
 /* global wp */
@@ -365,7 +379,7 @@ window.wperp = window.wperp || {};
         },
         afterNewLocation: function(e, res) {
             wperp.scriptReload( 'erp_hr_script_reload', 'tmpl-erp-new-employee' );
-            $('.erp-hr-location-drop-down').append('<option selected="selected" value="'+res.id+'">'+res.title+'</option>');
+            $('.erp-hr-location-drop-down').append($('<option>').val( res.id ).text( res.title ).prop( 'selected', true ));
             $('.erp-hr-location-drop-down').select2("val", res.id);
         },
 

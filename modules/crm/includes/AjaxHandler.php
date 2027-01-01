@@ -186,9 +186,10 @@ class AjaxHandler {
 		}
 
 		if ( isset( $_REQUEST['filter_contact_company'] ) && ! empty( $_REQUEST['filter_contact_company'] ) ) {
-			$companies = erp_crm_company_get_customers( intval( wp_unslash( $_REQUEST['filter_contact_company'] ) ) );
+			$companies        = erp_crm_company_get_customers( intval( wp_unslash( $_REQUEST['filter_contact_company'] ) ) );
+			$contacts['data'] = [];
 
-			foreach ( $companies as $company ) {
+			foreach ( (array) $companies as $company ) {
 				$contacts['data'][] = $company['contact_details'];
 			}
 
@@ -255,6 +256,10 @@ class AjaxHandler {
 
 		$customer_id = intval( wp_unslash( $_POST['id'] ) );
 		$data        = array();
+
+		if ( ! current_user_can( 'erp_crm_edit_contact', $customer_id ) ) {
+			$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
+		}
 
 		switch ( $_POST['type'] ) {
 			case 'contact_companies':
@@ -517,6 +522,17 @@ class AjaxHandler {
 		$customer_id = ( isset( $_REQUEST['id'] ) && is_array( $_REQUEST['id'] ) ) ? array_map( 'sanitize_text_field', wp_unslash( $_REQUEST['id'] ) ) : intval( wp_unslash( $_REQUEST['id'] ) );
 		$type        = isset( $_REQUEST['type'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['type'] ) ) : '';
 
+		if ( ! in_array( $type, array( 'contact', 'company' ), true ) ) {
+			$this->send_error( __( 'Invalid type', 'erp' ) );
+		}
+
+		// Restoring is the reverse of trashing, so it needs the same right
+		foreach ( (array) $customer_id as $restore_id ) {
+			if ( ! current_user_can( 'erp_crm_delete_contact', absint( $restore_id ) ) ) {
+				$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
+			}
+		}
+
 		$data = array(
 			'id'   => $customer_id,
 			'type' => $type,
@@ -612,8 +628,23 @@ class AjaxHandler {
 			$this->send_error( __( 'User not found', 'erp' ) );
 		}
 
-		if ( empty( $type ) ) {
+		if ( ! in_array( $type, array( 'contact', 'company' ), true ) ) {
 			$this->send_error( __( 'Type not found', 'erp' ) );
+		}
+
+		// Converting hands the record to the caller. An agent may only convert
+		// a record they could already edit; pulling in a WordPress account, or
+		// someone else's record, is for managers.
+		$is_crm_manager = current_user_can( erp_crm_get_manager_role() );
+
+		if ( ! $is_crm_manager ) {
+			$may_convert = $is_wp
+				? ( get_current_user_id() === $id || current_user_can( 'list_users' ) )
+				: current_user_can( 'erp_crm_edit_contact', $id );
+
+			if ( ! $may_convert ) {
+				$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
+			}
 		}
 
 		// A WP user becomes a contact with the details typed in the form, so the required ones must be there
@@ -698,6 +729,13 @@ class AjaxHandler {
 		$company_id  = isset( $_REQUEST['erp_assign_company_id'] ) ? intval( wp_unslash( $_REQUEST['erp_assign_company_id'] ) ) : 0;
 		$customer_id = isset( $_REQUEST['erp_assign_customer_id'] ) ? intval( wp_unslash( $_REQUEST['erp_assign_customer_id'] ) ) : 0;
 
+		// Both ends of the link must be records the caller may edit
+		$other_id = $company_id ? $company_id : $customer_id;
+
+		if ( $other_id && ! current_user_can( 'erp_crm_edit_contact', $other_id ) ) {
+			$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
+		}
+
 		if ( $company_id && erp_crm_check_customer_exist_company( $id, $company_id ) ) {
 			$this->send_error( __( 'Company already assigned. Choose another company', 'erp' ) );
 		}
@@ -736,13 +774,38 @@ class AjaxHandler {
 		$row_id     = isset( $_REQUEST['row_id'] ) ? intval( wp_unslash( $_REQUEST['row_id'] ) ) : 0;
 		$company_id = isset( $_REQUEST['company_id'] ) ? intval( wp_unslash( $_REQUEST['company_id'] ) ) : 0;
 
-		if ( ! current_user_can( 'erp_crm_edit_contact', $row_id ) ) {
+		if ( ! $this->can_edit_company_relation( $row_id ) || ! current_user_can( 'erp_crm_edit_contact', $company_id ) ) {
 			$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
 		}
 
 		$result = erp_crm_customer_update_company( $row_id, $company_id );
 
 		$this->send_success( __( 'Company has been updated successfully', 'erp' ) );
+	}
+
+	/**
+	 * Whether the current user may change a contact-company link
+	 *
+	 * The id is the link's own row id, not a contact id, so it has to be
+	 * resolved to the contact and company it joins first.
+	 *
+	 * @param int $row_id Row id in erp_crm_customer_companies
+	 *
+	 * @return bool
+	 */
+	protected function can_edit_company_relation( $row_id ) {
+		global $wpdb;
+
+		$row = $wpdb->get_row(
+			$wpdb->prepare( "SELECT customer_id, company_id FROM {$wpdb->prefix}erp_crm_customer_companies WHERE id = %d", absint( $row_id ) )
+		);
+
+		if ( ! $row ) {
+			return false;
+		}
+
+		return current_user_can( 'erp_crm_edit_contact', (int) $row->customer_id )
+			|| current_user_can( 'erp_crm_edit_contact', (int) $row->company_id );
 	}
 
 	/**
@@ -759,7 +822,7 @@ class AjaxHandler {
 
 		$id = isset( $_POST['id'] ) ? intval( wp_unslash( $_POST['id'] ) ) : 0;
 
-		if ( ! current_user_can( 'erp_crm_edit_contact', $id ) ) {
+		if ( ! $this->can_edit_company_relation( $id ) ) {
 			$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
 		}
 
@@ -1109,6 +1172,10 @@ class AjaxHandler {
 			$this->send_error( __( 'Error: Nonce verification failed', 'erp' ) );
 		}
 
+		if ( ! current_user_can( erp_crm_get_manager_role() ) && ! current_user_can( erp_crm_get_agent_role() ) ) {
+			$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
+		}
+
 		$result = erp_crm_get_assign_subscriber_contact();
 
 		$this->send_success( $result );
@@ -1291,12 +1358,19 @@ class AjaxHandler {
 		}
 
 		$customer_id = absint( wp_unslash( $_POST['customer_id'] ) );
-		$customer    = new \WeDevs\ERP\CRM\Contact( $customer_id );
-		$postdata    = wp_unslash( $_POST );
+
+		if ( ! current_user_can( 'erp_crm_edit_contact', $customer_id ) ) {
+			$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
+		}
+
+		$customer = new \WeDevs\ERP\CRM\Contact( $customer_id );
+		$postdata = wp_unslash( $_POST );
 
 		unset( $postdata['_wp_http_referer'], $postdata['_wpnonce'], $postdata['action'], $postdata['customer_id'] );
 
-		$postdata = map_deep( 'sanitize_text_field', $postdata );
+		// Known social fields only, each a plain string
+		$postdata = array_intersect_key( $postdata, erp_crm_get_social_field() );
+		$postdata = array_map( 'sanitize_text_field', array_filter( $postdata, 'is_scalar' ) );
 		$customer->update_meta( 'crm_social_profile', $postdata );
 
 		$this->send_success( __( 'Succesfully added social profiles', 'erp' ) );
@@ -1369,6 +1443,9 @@ class AjaxHandler {
 		$email_subject   = ! empty( $_POST['email_subject'] ) ? sanitize_text_field( wp_unslash( $_POST['email_subject'] ) ) : '';
 		$attachments     = ! empty( $_POST['attachments'] ) ? map_deep( wp_unslash( $_POST['attachments'] ), 'sanitize_text_field' ) : array();
 		$old_attachments = ! empty( $_POST['old_attachments'] ) ? map_deep( wp_unslash( $_POST['old_attachments'] ), 'sanitize_text_field' ) : array();
+
+		$attachments     = erp_crm_validate_attachments( $attachments );
+		$old_attachments = erp_crm_validate_attachments( $old_attachments );
 
 		// `erp_crm_edit_contact` is mapped to an ownership check for CRM agents
 		if ( ! current_user_can( 'erp_crm_edit_contact', $user_id ) ) {
@@ -1460,7 +1537,7 @@ class AjaxHandler {
 
 				$contact_owner_id = $contact->get_contact_owner();
 				$server_host      = apply_filters( 'erp_crm_activity_server_host', \erp_crm_get_server_host() );
-				$message_id       = md5( uniqid( time() ) ) . ".{$user_id}.{$contact_owner_id}.r2@{$server_host}";
+				$message_id       = erp_crm_generate_email_thread_id( $user_id, $contact_owner_id, 'r2' ) . "@{$server_host}";
 
 				$custom_headers = array(
 					'In-Reply-To' => "<{$message_id}>",
@@ -1713,11 +1790,24 @@ class AjaxHandler {
 			$this->send_error( __( 'Query not found', 'erp' ) );
 		}
 
+		$is_crm_manager = current_user_can( erp_crm_get_manager_role() );
+		$segment_id     = ! empty( $postdata['id'] ) ? absint( $postdata['id'] ) : 0;
+
+		// Updating: an agent may only change a segment of their own
+		if ( $segment_id && ! $is_crm_manager ) {
+			$segment = \WeDevs\ERP\CRM\Models\SaveSearch::find( $segment_id );
+
+			if ( ! $segment || get_current_user_id() !== (int) $segment->user_id ) {
+				$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
+			}
+		}
+
 		$data = array(
-			'id'          => $postdata['id'] ? $postdata['id'] : 0,
+			'id'          => $segment_id,
 			'user_id'     => get_current_user_id(),
 			'type'        => $postdata['type'],
-			'global'      => ( $postdata['search_it_global'] == 'true' ) ? 1 : 0,
+			// Sharing a segment with everyone is a manager's call
+			'global'      => ( $is_crm_manager && isset( $postdata['search_it_global'] ) && 'true' == $postdata['search_it_global'] ) ? 1 : 0,
 			'search_name' => $postdata['search_name'],
 			'search_val'  => $search_fields,
 		);
@@ -1747,7 +1837,7 @@ class AjaxHandler {
 			$this->send_error( __( 'Error: Nonce verification failed', 'erp' ) );
 		}
 
-		if ( ! ( current_user_can( erp_crm_get_manager_role() ) || current_user_can( erp_crm_get_agent_role() ) ) ) {
+		if ( ! current_user_can( 'erp_crm_create_groups' ) ) {
 			$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
 		}
 
@@ -1826,6 +1916,17 @@ class AjaxHandler {
 			$this->send_error( __( 'Search name not found', 'erp' ) );
 		}
 
+		$search_item = \WeDevs\ERP\CRM\Models\SaveSearch::find( $id );
+
+		if ( ! $search_item ) {
+			$this->send_error( __( 'Search name not found', 'erp' ) );
+		}
+
+		// Own segments and shared ones; the rest belong to someone else
+		if ( ! current_user_can( erp_crm_get_manager_role() ) && ! $search_item->global && get_current_user_id() !== (int) $search_item->user_id ) {
+			$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
+		}
+
 		$result = erp_crm_get_save_search_item( array( 'id' => $id ) );
 
 		$this->send_success( $result );
@@ -1887,6 +1988,17 @@ class AjaxHandler {
 		}
 
 		$query_id = isset( $_REQUEST['id'] ) ? intval( wp_unslash( $_REQUEST['id'] ) ) : 0;
+
+		$activity = $query_id ? \WeDevs\ERP\CRM\Models\Activity::find( $query_id ) : null;
+
+		if ( ! $activity ) {
+			$this->send_error( __( 'Schedule data no found', 'erp' ) );
+		}
+
+		// An agent sees an activity they created, or one on a contact of theirs
+		if ( get_current_user_id() !== (int) $activity->created_by && ! current_user_can( 'erp_crm_edit_contact', (int) $activity->user_id ) ) {
+			$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
+		}
 
 		$result = erp_crm_customer_get_single_activity_feed( $query_id );
 
@@ -2039,6 +2151,11 @@ class AjaxHandler {
 		$template_id = isset( $_REQUEST['template_id'] ) ? intval( wp_unslash( $_REQUEST['template_id'] ) ) : 0;
 		$contact_id  = isset( $_REQUEST['contact_id'] ) ? intval( wp_unslash( $_REQUEST['contact_id'] ) ) : 0;
 
+		// The template is filled with the contact's details
+		if ( $contact_id && ! current_user_can( 'erp_crm_edit_contact', $contact_id ) ) {
+			$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
+		}
+
 		$result = erp_crm_render_save_replies( $template_id, $contact_id );
 
 		if ( is_wp_error( $result ) ) {
@@ -2089,8 +2206,12 @@ class AjaxHandler {
 			$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
 		}
 
-		if ( empty( intval( $_POST['contact_id'] ) ) ) {
+		if ( empty( $_POST['contact_id'] ) || empty( intval( $_POST['contact_id'] ) ) ) {
 			wp_send_json_error( array( 'message' => __( 'could not find contact id', 'erp' ) ) );
+		}
+
+		if ( ! current_user_can( 'erp_crm_edit_contact', intval( wp_unslash( $_POST['contact_id'] ) ) ) ) {
+			$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
 		}
 
 		$tags = ! empty( $_POST['tags'] ) ? explode( ',', sanitize_text_field( wp_unslash( $_POST['tags'] ) ) ) : array();
@@ -2168,10 +2289,9 @@ class AjaxHandler {
 
 		$uploaded_files = array();
 		foreach ( $valid_files as $file ) {
-			$new_filename = $file['name'];
-			if ( file_exists( trailingslashit( $path ) . $file['name'] ) ) {
-				$new_filename = uniqid() . '.' . $file['ext'];
-			}
+			// Stored under a name nobody can guess: the directory is public,
+			// so the name is all that keeps one customer's file from another.
+			$new_filename = strtolower( wp_generate_password( 20, false ) ) . '-' . sanitize_file_name( $file['name'] );
 
 			$relative_filepath = trailingslashit( $path ) . $new_filename;
 			if ( move_uploaded_file( $file['tmp_name'], $relative_filepath ) ) { // phpcs:ignore Generic.PHP.ForbiddenFunctions.Found

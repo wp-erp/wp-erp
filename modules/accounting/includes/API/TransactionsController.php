@@ -234,7 +234,7 @@ class TransactionsController extends \WeDevs\ERP\API\REST_Controller {
                     'callback'            => [ $this, 'send_as_pdf' ],
                     'args'                => [],
                     'permission_callback' => function ( $request ) {
-                        return current_user_can( 'erp_ac_view_expense' );
+                        return current_user_can( 'erp_ac_view_sale' ) || current_user_can( 'erp_ac_view_expense' );
                     },
                 ],
             ]
@@ -738,8 +738,49 @@ class TransactionsController extends \WeDevs\ERP\API\REST_Controller {
             return new WP_Error( 'rest_trn_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
         }
 
-        $file_name   = erp_acct_get_pdf_filename( $request['trn_data']['voucher_no'] );
-        $transaction = (object) $request['trn_data'];
+        // Build the document from the stored transaction, never from the
+        // request body: the body could describe an invoice that does not exist.
+        $type = erp_acct_get_transaction_type( $id );
+
+        if ( empty( $type ) ) {
+            return new WP_Error( 'rest_trn_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
+        }
+
+        $sales_types = [ 'invoice', 'payment', 'estimate', 'return_payment', 'sales_return' ];
+        $capability  = in_array( $type, $sales_types, true ) ? 'erp_ac_view_sale' : 'erp_ac_view_expense';
+
+        if ( ! current_user_can( $capability ) ) {
+            return new WP_Error( 'rest_forbidden', __( 'You do not have permission to send this transaction.', 'erp' ), [ 'status' => 403 ] );
+        }
+
+        $transaction = (object) erp_acct_get_transaction( $id );
+
+        if ( empty( $transaction->voucher_no ) ) {
+            return new WP_Error( 'rest_trn_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
+        }
+
+        $receivers = array_values( array_unique( array_filter( array_map( 'sanitize_email', (array) $request['receiver'] ), 'is_email' ) ) );
+
+        if ( empty( $receivers ) ) {
+            return new WP_Error( 'rest_mail_no_receiver', __( 'Please enter a valid email address.', 'erp' ), [ 'status' => 400 ] );
+        }
+
+        if ( count( $receivers ) > 20 ) {
+            return new WP_Error( 'rest_mail_too_many', __( 'Too many recipients.', 'erp' ), [ 'status' => 400 ] );
+        }
+
+        $request->set_param( 'receiver', $receivers );
+        $request->set_param( 'type', $type );
+
+        if ( isset( $request['subject'] ) ) {
+            $request->set_param( 'subject', sanitize_text_field( (string) $request['subject'] ) );
+        }
+
+        if ( isset( $request['message'] ) ) {
+            $request->set_param( 'message', wp_kses_post( (string) $request['message'] ) );
+        }
+
+        $file_name = erp_acct_get_pdf_filename( $transaction->voucher_no );
 
         if ( ! erp_acct_send_email_with_pdf_attached( $request, $transaction, $file_name, 'F' ) ) {
             return new WP_Error( 'rest_mail_not_sent', __( 'There was an error sending mail!', 'erp' ), [ 'status' => 500 ] );

@@ -218,6 +218,12 @@ class PayBillsController extends \WeDevs\ERP\API\REST_Controller {
             return new WP_Error( 'rest_pay_bill_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
         }
 
+        $guard = erp_acct_guard_voucher( $id, [ 'pay_bill' ], 'edit' );
+
+        if ( is_wp_error( $guard ) ) {
+            return $guard;
+        }
+
         $pay_bill_data = $this->prepare_item_for_database( $request );
 
         $items      = $request['bill_details'];
@@ -261,6 +267,12 @@ class PayBillsController extends \WeDevs\ERP\API\REST_Controller {
 
         if ( empty( $id ) ) {
             return new WP_Error( 'rest_pay_bill_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
+        }
+
+        $guard = erp_acct_guard_voucher( $id, [ 'pay_bill' ], 'void' );
+
+        if ( is_wp_error( $guard ) ) {
+            return $guard;
         }
 
         $old_data = erp_acct_get_pay_bill( $id );
@@ -342,7 +354,7 @@ class PayBillsController extends \WeDevs\ERP\API\REST_Controller {
         }
 
         if ( isset( $request['attachments'] ) ) {
-            $prepared_item['attachments'] = maybe_serialize( $request['attachments'] );
+            $prepared_item['attachments'] = maybe_serialize( erp_acct_sanitize_attachments( $request['attachments'] ) );
         }
 
         if ( isset( $request['trn_by'] ) ) {
@@ -403,7 +415,7 @@ class PayBillsController extends \WeDevs\ERP\API\REST_Controller {
             'trn_date'        => $item->trn_date,
             'amount'          => $item->amount,
             'billing_address' => ! empty( $item->billing_address ) ? $item->billing_address : erp_acct_get_people_address( $item->vendor_id ),
-            'pdf_link'        => $item->pdf_link ,
+            'pdf_link'        => isset( $item->pdf_link ) ? $item->pdf_link : '',
             'bill_details'    => ! empty( $item->bill_details ) ? $item->bill_details : [],
             'type'            => ! empty( $item->type ) ? $item->type : 'pay_bill',
             'status'          => $item->status,

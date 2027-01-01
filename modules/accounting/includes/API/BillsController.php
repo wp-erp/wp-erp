@@ -218,7 +218,7 @@ class BillsController extends \WeDevs\ERP\API\REST_Controller {
             $item_total[ $key ] = $item['amount'];
         }
 
-        $bill_data['attachments']     = maybe_serialize( $bill_data['attachments'] );
+        $bill_data['attachments']     = maybe_serialize( erp_acct_sanitize_attachments( $bill_data['attachments'] ) );
         $bill_data['billing_address'] = isset( $bill_data['billing_address'] ) ? maybe_serialize( $bill_data['billing_address'] ) : '';
         $bill_data['amount']          = array_sum( $item_total );
 
@@ -250,6 +250,12 @@ class BillsController extends \WeDevs\ERP\API\REST_Controller {
             return new WP_Error( 'rest_bill_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
         }
 
+        $guard = erp_acct_guard_voucher( $id, [ 'bill' ], 'edit' );
+
+        if ( is_wp_error( $guard ) ) {
+            return $guard;
+        }
+
         $can_edit = erp_acct_check_voucher_edit_state( $id );
 
         if ( ! $can_edit ) {
@@ -267,7 +273,7 @@ class BillsController extends \WeDevs\ERP\API\REST_Controller {
             $item_total[ $key ] = $item['amount'];
         }
 
-        $bill_data['attachments']     = maybe_serialize( $bill_data['attachments'] );
+        $bill_data['attachments']     = maybe_serialize( erp_acct_sanitize_attachments( $bill_data['attachments'] ) );
         $bill_data['billing_address'] = isset( $bill_data['billing_address'] ) ? maybe_serialize( $bill_data['billing_address'] ) : '';
         $bill_data['amount']          = array_sum( $item_total );
 
@@ -299,6 +305,12 @@ class BillsController extends \WeDevs\ERP\API\REST_Controller {
 
         if ( empty( $id ) ) {
             return new WP_Error( 'rest_bill_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
+        }
+
+        $guard = erp_acct_guard_voucher( $id, [ 'bill' ], 'void' );
+
+        if ( is_wp_error( $guard ) ) {
+            return $guard;
         }
 
         $result = erp_acct_void_bill( $id );
@@ -504,7 +516,7 @@ class BillsController extends \WeDevs\ERP\API\REST_Controller {
             'trn_date'        => $item->trn_date,
             'due_date'        => $item->due_date,
             'billing_address' => ! empty( $item->billing_address ) ? $item->billing_address : erp_acct_get_people_address( $item->vendor_id ),
-            'pdf_link'        => $item->pdf_link ,
+            'pdf_link'        => isset( $item->pdf_link ) ? $item->pdf_link : '',
             'bill_details'    => ! empty( $item->bill_details ) ? $item->bill_details : [],
             'amount'          => (int) $item->amount,
             'due'             => ! empty( $item->due ) ? $item->due : $item->amount,

@@ -237,7 +237,7 @@ class ExpensesController extends \WeDevs\ERP\API\REST_Controller {
             $item_amount[ $key ] = $item['amount'];
             $item_total[ $key ]  = $item['amount'];
         }
-        $expense_data['attachments'] = maybe_serialize( $request['attachments'] );
+        $expense_data['attachments'] = maybe_serialize( erp_acct_sanitize_attachments( $request['attachments'] ) );
         $expense_data['amount']      = array_sum( $item_total );
 
         $expense = erp_acct_insert_expense( $expense_data );
@@ -268,6 +268,12 @@ class ExpensesController extends \WeDevs\ERP\API\REST_Controller {
             return new WP_Error( 'rest_expense_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
         }
 
+        $guard = erp_acct_guard_voucher( $id, [ 'expense', 'check' ], 'edit' );
+
+        if ( is_wp_error( $guard ) ) {
+            return $guard;
+        }
+
         $expense_data = $this->prepare_item_for_database( $request );
 
         $item_amount       = [];
@@ -280,10 +286,16 @@ class ExpensesController extends \WeDevs\ERP\API\REST_Controller {
             $item_amount[ $key ] = $item['amount'];
             $item_total[ $key ]  = $item['amount'];
         }
-        $expense_data['attachments'] = maybe_serialize( $request['attachments'] );
+        $expense_data['attachments'] = maybe_serialize( erp_acct_sanitize_attachments( $request['attachments'] ) );
         $expense_data['amount']      = array_sum( $item_total );
 
         $old_data   = erp_acct_get_expense( $id );
+
+        // Posting to the ledger happens once, when a draft is converted.
+        // An expense that is already posted must not be posted again.
+        if ( ! empty( $expense_data['convert'] ) && ( empty( $old_data['status'] ) || 1 !== (int) $old_data['status'] ) ) {
+            $expense_data['convert'] = false;
+        }
         $expense_id = erp_acct_update_expense( $expense_data, $id );
 
         $this->add_log( $expense_data, 'edit', $old_data );
@@ -312,6 +324,12 @@ class ExpensesController extends \WeDevs\ERP\API\REST_Controller {
 
         if ( empty( $id ) ) {
             return new WP_Error( 'rest_expense_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
+        }
+
+        $guard = erp_acct_guard_voucher( $id, [ 'expense', 'check' ], 'void' );
+
+        if ( is_wp_error( $guard ) ) {
+            return $guard;
         }
 
         erp_acct_void_expense( $id );
@@ -470,8 +488,8 @@ class ExpensesController extends \WeDevs\ERP\API\REST_Controller {
             'people_name'        => $item->people_name,
             'date'               => $item->trn_date,
             'address'            => $item->address,
-            'bill_details'       => $item->bill_details,
-            'pdf_link'           => $item->pdf_link,
+            'bill_details'       => isset( $item->bill_details ) ? $item->bill_details : [],
+            'pdf_link'           => isset( $item->pdf_link ) ? $item->pdf_link : '',
             'total'              => (float) $item->amount,
             'ref'                => ! empty( $item->ref ) ? $item->ref : '',
             'check_no'           => $item->check_no,

@@ -72,7 +72,7 @@ $trashed      = erp_is_people_trashed( $customer->id );
                                         <?php $social_field_data = $customer->get_meta( $social_key, true ); ?>
 
                                         <?php if ( ! empty( $social_field_data ) ) { ?>
-                                            <li><a href="<?php echo esc_url_raw( $social_field_data ); ?>"><?php echo wp_kses_post( $social_value['icon'] ); ?></a></li>
+                                            <li><a href="<?php echo esc_url( $social_field_data ); ?>"><?php echo wp_kses_post( $social_value['icon'] ); ?></a></li>
                                         <?php } ?>
                                     <?php } ?>
 
@@ -88,17 +88,17 @@ $trashed      = erp_is_people_trashed( $customer->id );
                         <h3 class="erp-hndle"><span><?php esc_html_e( 'Basic Info', 'erp' ); ?></span></h3>
                         <div class="inside">
                             <ul class="erp-list separated" v-pre>
-                                <li><?php erp_print_key_value( __( 'Name', 'erp' ), $customer->get_full_name() ); ?></li>
-                                <li><?php erp_print_key_value( __( 'Phone', 'erp' ), $customer->get_phone() ); ?></li>
-                                <li><?php erp_print_key_value( __( 'Fax', 'erp' ), $customer->get_fax() ); ?></li>
-                                <li><?php erp_print_key_value( __( 'Website', 'erp' ), $customer->get_website() ); ?></li>
-                                <li><?php erp_print_key_value( __( 'Street 1', 'erp' ), $customer->get_street_1() ); ?></li>
-                                <li><?php erp_print_key_value( __( 'Street 2', 'erp' ), $customer->get_street_2() ); ?></li>
-                                <li><?php erp_print_key_value( __( 'City', 'erp' ), $customer->get_city() ); ?></li>
-                                <li><?php erp_print_key_value( __( 'State', 'erp' ), $customer->get_state() ); ?></li>
-                                <li><?php erp_print_key_value( __( 'Country', 'erp' ), $customer->get_country() ); ?></li>
-                                <li><?php erp_print_key_value( __( 'Postal Code', 'erp' ), $customer->get_postal_code() ); ?></li>
-                                <li><?php erp_print_key_value( __( 'Source', 'erp' ), $customer->get_source() ); ?></li>
+                                <li><?php erp_print_key_value( __( 'Name', 'erp' ), esc_html( (string) $customer->get_full_name() ) ); ?></li>
+                                <li><?php erp_print_key_value( __( 'Phone', 'erp' ), esc_html( (string) $customer->get_phone() ) ); ?></li>
+                                <li><?php erp_print_key_value( __( 'Fax', 'erp' ), esc_html( (string) $customer->get_fax() ) ); ?></li>
+                                <li><?php erp_print_key_value( __( 'Website', 'erp' ), esc_html( (string) $customer->get_website() ) ); ?></li>
+                                <li><?php erp_print_key_value( __( 'Street 1', 'erp' ), esc_html( (string) $customer->get_street_1() ) ); ?></li>
+                                <li><?php erp_print_key_value( __( 'Street 2', 'erp' ), esc_html( (string) $customer->get_street_2() ) ); ?></li>
+                                <li><?php erp_print_key_value( __( 'City', 'erp' ), esc_html( (string) $customer->get_city() ) ); ?></li>
+                                <li><?php erp_print_key_value( __( 'State', 'erp' ), esc_html( (string) $customer->get_state() ) ); ?></li>
+                                <li><?php erp_print_key_value( __( 'Country', 'erp' ), esc_html( (string) $customer->get_country() ) ); ?></li>
+                                <li><?php erp_print_key_value( __( 'Postal Code', 'erp' ), esc_html( (string) $customer->get_postal_code() ) ); ?></li>
+                                <li><?php erp_print_key_value( __( 'Source', 'erp' ), esc_html( (string) $customer->get_source() ) ); ?></li>
 
                                 <?php do_action( 'erp_crm_single_company_basic_info', $customer ); ?>
                             </ul>

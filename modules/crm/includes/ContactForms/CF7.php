@@ -12,7 +12,7 @@ class CF7 {
     public function __construct() {
         $this->filter( 'erp_contact_forms_plugin_list', 'add_to_plugin_list' );
         $this->action( 'crm_get_contact_form_7_forms', 'get_forms' );
-        $this->action( 'wpcf7_submit', 'after_form_submit' );
+        $this->action( 'wpcf7_submit', 'after_form_submit', 10, 2 );
     }
 
     /**
@@ -95,8 +95,16 @@ class CF7 {
      *
      * @return void
      */
-    public function after_form_submit() {
+    public function after_form_submit( $contact_form = null, $result = [] ) {
         if ( ! isset( $_POST['_wpcf7'] ) ) {
+            return;
+        }
+
+        // The hook also fires for submissions Contact Form 7 turned down
+        // (failed validation, spam, aborted). Those must not become contacts.
+        $status = is_array( $result ) && isset( $result['status'] ) ? $result['status'] : '';
+
+        if ( ! in_array( $status, [ 'mail_sent', 'mail_failed' ], true ) ) {
             return;
         }
 

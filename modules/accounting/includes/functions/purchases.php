@@ -808,7 +808,7 @@ function erp_acct_get_due_purchases_by_vendor( $args ) {
     $limit = '';
 
     if ( '-1' !== $args['number'] ) {
-        $limit = "LIMIT {$args['number']} OFFSET {$args['offset']}";
+        $limit = sprintf( 'LIMIT %d OFFSET %d', absint( $args['number'] ), absint( $args['offset'] ) );
     }
 
     $purchases            = "{$wpdb->prefix}erp_acct_purchase";

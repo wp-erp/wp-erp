@@ -92,6 +92,39 @@ function erp_acct_add_employee_as_people( $data, $update = false ) {
 }
 
 /**
+ * Get a people record, but only when it carries the given accounting type
+ *
+ * The customer and vendor routes take a bare people id. Without this check
+ * the same id space also reaches CRM contacts, companies and employees.
+ *
+ * @param int          $id    People id
+ * @param string|array $types One type, or a list of accepted types
+ *
+ * @return object|false
+ */
+function erp_acct_get_people_of_type( $id, $types ) {
+    $id = absint( $id );
+
+    if ( ! $id ) {
+        return false;
+    }
+
+    $people = erp_get_people( $id );
+
+    if ( ! $people || is_wp_error( $people ) || empty( $people->id ) ) {
+        return false;
+    }
+
+    $own_types = isset( $people->types ) ? (array) $people->types : [];
+
+    if ( ! array_intersect( (array) $types, $own_types ) ) {
+        return false;
+    }
+
+    return $people;
+}
+
+/**
  * Inserts accounting people
  *
  * @since 1.8.5
@@ -106,6 +139,12 @@ function erp_acct_insert_people( $args ) {
     // this $email belongs to nobody
     if ( ! $people ) {
         return erp_insert_people( $args );
+    }
+
+    // An update names its record by id. If the email belongs to someone else,
+    // merging would copy that person's user link and owner onto this record.
+    if ( ! empty( $args['id'] ) && (int) $people->id !== (int) $args['id'] ) {
+        return new WP_Error( 'email-exists', __( 'This email address is already used by another record.', 'erp' ), [ 'status' => 400 ] );
     }
 
     foreach ( $args as $key => $value ) {
@@ -261,7 +300,7 @@ function erp_acct_get_people_transactions( $args = [] ) {
 
     $sql .= " FROM {$wpdb->prefix}erp_acct_voucher_no AS voucher
         INNER JOIN {$wpdb->prefix}erp_acct_people_trn_details AS people ON voucher.id = people.voucher_no
-        {$where} ORDER BY people.trn_date {$args['order']} {$limit}";
+        {$where} ORDER BY people.trn_date " . erp_sanitize_sql_order( $args['order'], 'ASC' ) . " {$limit}";
 
     if ( $args['count'] ) {
         $wpdb->get_results( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
@@ -530,9 +569,9 @@ function erp_acct_get_accounting_people( $args = [] ) {
         $trashed_sql = $trashed ? '`deleted_at` is not null' : '`deleted_at` is null';
 
         if ( is_array( $type ) ) {
-            $type_sql = "and `name` IN ( '" . implode( "','", $type ) . "' )";
+            $type_sql = "and `name` IN ( '" . implode( "','", array_map( 'esc_sql', $type ) ) . "' )";
         } else {
-            $type_sql = ( 'all' !== $type ) ? "and `name` = '" . $type . "'" : '';
+            $type_sql = ( 'all' !== $type ) ? "and `name` = '" . esc_sql( $type ) . "'" : '';
         }
 
         $wrapper_select = 'SELECT people.*, ';
@@ -548,10 +587,10 @@ function erp_acct_get_accounting_people( $args = [] ) {
         $sql['where']    = [ '' ];
 
         $sql_group_by = 'GROUP BY `people`.`id`';
-        $sql_order_by = "ORDER BY $orderby $order";
+        $sql_order_by = 'ORDER BY ' . erp_sanitize_sql_column( $orderby, 'id' ) . ' ' . erp_sanitize_sql_order( $order, 'DESC' );
 
         // Check if want all data without any pagination
-        $sql_limit = ( '-1' !== $number && ! $count ) ? "LIMIT $number OFFSET $offset" : '';
+        $sql_limit = ( '-1' !== $number && ! $count ) ? sprintf( 'LIMIT %d OFFSET %d', absint( $number ), absint( $offset ) ) : '';
 
         if ( $meta_query ) {
             $sql['join'][] = "LEFT JOIN $pepmeta_tb as people_meta on people.id = people_meta.`erp_people_id`";
@@ -560,7 +599,7 @@ function erp_acct_get_accounting_people( $args = [] ) {
             $meta_value = isset( $meta_query['meta_value'] ) ? $meta_query['meta_value'] : '';
             $compare    = isset( $meta_query['compare'] ) ? $meta_query['compare'] : '=';
 
-            $sql['where'][] = "AND people_meta.meta_key='$meta_key' and people_meta.meta_value='$meta_value'";
+            $sql['where'][] = $wpdb->prepare( 'AND people_meta.meta_key=%s and people_meta.meta_value=%s', $meta_key, $meta_value );
         }
 
         // Check if the row want to search

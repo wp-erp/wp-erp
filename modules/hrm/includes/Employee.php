@@ -146,6 +146,12 @@ class Employee {
             return null;
         }
 
+        // The lookup below falls through to the WP user object. Its secrets
+        // must never be readable through an employee.
+        if ( in_array( $key, [ 'user_pass', 'user_activation_key', 'session_tokens' ], true ) ) {
+            return null;
+        }
+
         if ( is_callable( [ $this, "get_{$key}" ] ) ) {
             return $this->{"get_{$key}"}();
         } elseif ( isset( $this->$key ) ) {
@@ -948,7 +954,7 @@ class Employee {
      * @return string url to details
      */
     public function get_link() {
-        return sprintf( '<a href="%s">%s</a>', $this->get_details_url(), $this->get_full_name() );
+        return sprintf( '<a href="%s">%s</a>', esc_url( $this->get_details_url() ), esc_html( $this->get_full_name() ) );
     }
 
     /**
@@ -2444,7 +2450,7 @@ class Employee {
             ->leftJoin( $leave_tbl, "$ent_tbl.leave_id", '=', "$leave_tbl.id" )
             ->skip( $args['offset'] )
             ->take( $args['number'] )
-            ->orderBy( $args['orderby'], $args['order'] )
+            ->orderBy( erp_sanitize_sql_column( $args['orderby'], 'id' ), erp_sanitize_sql_order( $args['order'], 'DESC' ) )
             ->select( [ "$ent_tbl.day_in as days", "$ent_tbl.f_year", "$ent_tbl.leave_id", "$f_year_tbl.start_date", "$f_year_tbl.end_date", "$policy_tbl.color", "$leave_tbl.name" ] );
 
         if ( $entitlements->count() ) {

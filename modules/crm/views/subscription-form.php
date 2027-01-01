@@ -40,6 +40,8 @@
         <input type="hidden" name="life_stage" value="<?php echo esc_attr( $args['life_stage'] ); ?>">
     <?php endif; ?>
 
+    <input type="hidden" name="sig" value="<?php echo esc_attr( \WeDevs\ERP\CRM\Subscription::sign_form( $contact_groups, $args['life_stage'] ) ); ?>">
+
     <button type="submit">
         <span class="submit-btn-label"><?php echo esc_attr( $args['button_lbl'] ); ?></span>
         <span class="erp-spinner"></span>

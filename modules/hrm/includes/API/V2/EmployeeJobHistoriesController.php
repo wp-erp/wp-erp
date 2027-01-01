@@ -223,6 +223,11 @@ class EmployeeJobHistoriesController extends RestController {
 		$user_id  = (int) $request['user_id'];
 		$employee = new Employee( $user_id );
 
+		// Job history rows drive status, pay and reporting line
+		if ( erp_hr_is_account_above_current_user( $user_id ) ) {
+			return new \WP_Error( 'rest_forbidden', __( 'You are not allowed to change this account.', 'erp' ), [ 'status' => 403 ] );
+		}
+
 		if ( ! $employee->is_employee() ) {
 			return new \WP_Error( 'rest_employee_invalid_id', __( 'Invalid employee id.', 'erp' ), [ 'status' => 404 ] );
 		}
@@ -279,6 +284,11 @@ class EmployeeJobHistoriesController extends RestController {
 	public function create_item( $request ) {
 		$user_id  = (int) $request['user_id'];
 		$employee = new Employee( $user_id );
+
+		// Job history rows drive status, pay and reporting line
+		if ( erp_hr_is_account_above_current_user( $user_id ) ) {
+			return new \WP_Error( 'rest_forbidden', __( 'You are not allowed to change this account.', 'erp' ), [ 'status' => 403 ] );
+		}
 
 		if ( ! $employee->is_employee() ) {
 			return new \WP_Error( 'rest_employee_invalid_id', __( 'Invalid employee id.', 'erp' ), [ 'status' => 404 ] );
@@ -349,6 +359,11 @@ class EmployeeJobHistoriesController extends RestController {
 	public function update_item( $request ) {
 		$user_id  = (int) $request['user_id'];
 		$employee = new Employee( $user_id );
+
+		// Job history rows drive status, pay and reporting line
+		if ( erp_hr_is_account_above_current_user( $user_id ) ) {
+			return new \WP_Error( 'rest_forbidden', __( 'You are not allowed to change this account.', 'erp' ), [ 'status' => 403 ] );
+		}
 
 		if ( ! $employee->is_employee() ) {
 			return new \WP_Error( 'rest_employee_invalid_id', __( 'Invalid employee id.', 'erp' ), [ 'status' => 404 ] );

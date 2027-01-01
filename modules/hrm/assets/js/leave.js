@@ -1,3 +1,17 @@
+if ( typeof window.wperpEscHtml !== 'function' ) {
+    /**
+     * Escape a value for use in HTML text or a quoted attribute.
+     */
+    window.wperpEscHtml = function( value ) {
+        return String( value === null || typeof value === 'undefined' ? '' : value )
+            .replace( /&/g, '&amp;' )
+            .replace( /</g, '&lt;' )
+            .replace( />/g, '&gt;' )
+            .replace( /"/g, '&quot;' )
+            .replace( /'/g, '&#039;' );
+    };
+}
+
 /* jshint devel:true */
 /* global wpErpHr */
 /* global wpErpLeavePolicies */
@@ -1147,11 +1161,11 @@
                     if ( res && res.length && typeof res === 'object' ) {
                         res.forEach(function(row, index) {
                             tbody += '<tr data-id="' + index + '">'
-                                  + '<td><input readonly onfocus="this.blur()" type="text" name="title[]" value="' + row.title + '"/></td>'
-                                  + '<td><input readonly onfocus="this.blur()" type="text" name="start[]" class="erp-leave-datetime-picker-from" value="' + row.start + '"/></td>'
-                                  + '<td><input readonly onfocus="this.blur()" type="text" name="end[]" class="erp-leave-datetime-picker-to" value="' + row.end + '"/></td>'
-                                  + '<td id="duration-' + index + '">' + row.duration + '</td></tr>'
-                                  + '<input type="hidden" name="description[]" value="' + row.description + '"/>';
+                                  + '<td><input readonly onfocus="this.blur()" type="text" name="title[]" value="' + wperpEscHtml( row.title ) + '"/></td>'
+                                  + '<td><input readonly onfocus="this.blur()" type="text" name="start[]" class="erp-leave-datetime-picker-from" value="' + wperpEscHtml( row.start ) + '"/></td>'
+                                  + '<td><input readonly onfocus="this.blur()" type="text" name="end[]" class="erp-leave-datetime-picker-to" value="' + wperpEscHtml( row.end ) + '"/></td>'
+                                  + '<td id="duration-' + index + '">' + wperpEscHtml( row.duration ) + '</td></tr>'
+                                  + '<input type="hidden" name="description[]" value="' + wperpEscHtml( row.description ) + '"/>';
                         });
 
                         $( '#holiday-import-hint' ).html( '** ' + wpErpHr.import_hint );

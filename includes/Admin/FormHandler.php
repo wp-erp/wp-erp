@@ -43,6 +43,10 @@ class FormHandler {
             return;
         }
 
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( esc_html__( 'You do not have sufficient permissions to do this action', 'erp' ), '', [ 'response' => 403 ] );
+        }
+
         $inactive    = ( isset( $_GET['tab'] ) && $_GET['tab'] == 'inactive' ) ? true : false;
         $modules     = isset( $_POST['modules'] ) ? array_map( 'sanitize_text_field', wp_unslash( $_POST['modules'] ) ) : [];
         $all_modules = wperp()->modules->get_modules();
@@ -92,6 +96,10 @@ class FormHandler {
     public function create_new_company() {
         if ( ! isset( $_POST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_key( $_POST['_wpnonce'] ), 'erp-new-company' ) ) {
             wp_die( esc_html__( 'Cheating?', 'erp' ) );
+        }
+
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( esc_html__( 'You do not have sufficient permissions to do this action', 'erp' ), '', [ 'response' => 403 ] );
         }
 
         $posted   = array_map( 'strip_tags_deep', wp_unslash( $_POST ) );
@@ -178,6 +186,10 @@ class FormHandler {
 
         // admin menu form
         if ( isset( $_POST['erp_admin_menu'], $_REQUEST['_wpnonce'] ) && wp_verify_nonce( sanitize_key( $_REQUEST['_wpnonce'] ), 'erp-remove-menu-nonce' ) ) {
+            if ( ! current_user_can( 'manage_options' ) ) {
+                wp_die( esc_html__( 'You do not have sufficient permissions to do this action', 'erp' ), '', [ 'response' => 403 ] );
+            }
+
             $menu     = isset( $_POST['menu'] ) ? array_map( 'sanitize_text_field', wp_unslash( $_POST['menu'] ) ) : [];
             $bar_menu = isset( $_POST['admin_menu'] ) ? array_map( 'sanitize_text_field', wp_unslash( $_POST['admin_menu'] ) ) : [];
 
@@ -200,7 +212,11 @@ class FormHandler {
      */
     public function tools_test_mail() {
         if ( isset( $_POST['erp_send_test_email'], $_REQUEST['_wpnonce'] ) && wp_verify_nonce( sanitize_key( $_REQUEST['_wpnonce'] ), 'erp-test-email-nonce' ) ) {
-            $to      = isset( $_POST['to'] ) ? sanitize_text_field( wp_unslash( $_POST['to'] ) ) : '';
+            if ( ! current_user_can( 'manage_options' ) ) {
+                wp_die( esc_html__( 'You do not have sufficient permissions to do this action', 'erp' ), '', [ 'response' => 403 ] );
+            }
+
+            $to      = isset( $_POST['to'] ) ? sanitize_email( wp_unslash( $_POST['to'] ) ) : '';
             $subject = sprintf( __( 'Test email from %s', 'erp' ), get_bloginfo( 'name' ) );
             $body    = isset( $_POST['body'] ) ? sanitize_text_field( wp_unslash( $_POST['body'] ) ) : '';
 

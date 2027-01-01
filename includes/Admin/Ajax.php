@@ -373,7 +373,7 @@ class Ajax {
                                               ? absint( wp_unslash( $_POST['contact_owner'] ) )
                                               : erp_crm_get_default_contact_owner();
 
-                if ( 'contact' === $type && ( ! erp_crm_is_current_user_manager() ) && erp_crm_is_current_user_crm_agent() && $contact_owner !== get_current_user_id() ) {
+                if ( ( ! erp_crm_is_current_user_manager() ) && erp_crm_is_current_user_crm_agent() && $contact_owner !== get_current_user_id() ) {
                     $this->send_error( __( 'You can only import your own contacts', 'erp' ) );
                 }
 
@@ -402,7 +402,7 @@ class Ajax {
                     ] )->first();
 
                     if ( empty( $existing_data ) ) {
-                        $hash = sha1( microtime() . 'erp-subscription-form' . $contact_group . $people->id );
+                        $hash = bin2hex( random_bytes( 20 ) );
 
                         erp_crm_create_new_contact_subscriber( [
                             'group_id'       => $contact_group,
@@ -620,8 +620,8 @@ class Ajax {
             $this->send_error( __( 'Audit log entry does not exist.', 'erp' ) );
         }
 
-        $old_value = maybe_unserialize( base64_decode( (string) $log->old_value ) );
-        $new_value = maybe_unserialize( base64_decode( (string) $log->new_value ) );
+        $old_value = self::decode_log_value( $log->old_value );
+        $new_value = self::decode_log_value( $log->new_value );
 
         // "add"/"delete" entries store no diff, so there may be nothing to iterate
         $old_value = is_array( $old_value ) ? $old_value : [];
@@ -939,7 +939,7 @@ class Ajax {
                 $existing_data = \WeDevs\ERP\CRM\Models\ContactSubscriber::where( [ 'group_id' => $contact_group, 'user_id' => $people->id ] )->first();
 
                 if ( empty( $existing_data ) ) {
-                    $hash = sha1( microtime() . 'erp-subscription-form' . $contact_group . $people->id );
+                    $hash = bin2hex( random_bytes( 20 ) );
 
                     erp_crm_create_new_contact_subscriber( [
                         'group_id'          => $contact_group,
@@ -1084,7 +1084,7 @@ class Ajax {
      */
     public function dismiss_offer() {
 
-        if ( empty( $_POST['nonce'] ) && ! isset( $_POST['wperp_offer_key'] ) ) {
+        if ( empty( $_POST['nonce'] ) || ! isset( $_POST['wperp_offer_key'] ) ) {
 
             return;
         }
@@ -1103,5 +1103,22 @@ class Ajax {
         $disabled_key = sanitize_text_field( wp_unslash( $_POST['wperp_offer_key'] ) );
 
         update_option( $offer_key, $disabled_key );
+    }
+
+    /**
+     * Decode a stored audit log value without reviving objects
+     *
+     * @param mixed $value Base64 encoded, serialised value
+     *
+     * @return mixed
+     */
+    private static function decode_log_value( $value ) {
+        $decoded = base64_decode( (string) $value ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode
+
+        if ( ! is_string( $decoded ) || ! is_serialized( $decoded ) ) {
+            return $decoded;
+        }
+
+        return @unserialize( trim( $decoded ), [ 'allowed_classes' => false ] ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize
     }
 }

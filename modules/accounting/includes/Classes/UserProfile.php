@@ -37,25 +37,26 @@ class UserProfile {
             return;
         }
 
-        // AC role we want the user to have
-        $new_role = isset( $_POST['ac_manager'] ) ? sanitize_text_field( wp_unslash( $_POST['ac_manager'] ) ) : false;
-
-        if ( ! $new_role ) {
-            return;
-        }
-
         // Bail if current user cannot promote the passing user
         if ( ! current_user_can( 'promote_user', $user_id ) ) {
             return;
         }
 
-        // Set the new HR role
         $user = get_user_by( 'id', $user_id );
 
-        if ( $new_role ) {
-            $user->add_role( $new_role );
+        if ( ! $user ) {
+            return;
+        }
+
+        // The checkbox carries the manager role as its value. Accept only that
+        // role, and treat an unticked box as "remove it".
+        $manager_role = erp_ac_get_manager_role();
+        $posted_role  = isset( $_POST['ac_manager'] ) ? sanitize_text_field( wp_unslash( $_POST['ac_manager'] ) ) : '';
+
+        if ( $posted_role === $manager_role ) {
+            $user->add_role( $manager_role );
         } else {
-            $user->remove_role( erp_ac_get_manager_role() );
+            $user->remove_role( $manager_role );
         }
     }
 

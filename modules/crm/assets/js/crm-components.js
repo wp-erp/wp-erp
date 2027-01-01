@@ -1,3 +1,20 @@
+if ( typeof window.erpCrmEscHtml !== 'function' ) {
+    /**
+     * Escape a value for use in HTML text or a quoted attribute.
+     */
+    window.erpCrmEscHtml = function( value ) {
+        return String( value === null || typeof value === 'undefined' ? '' : value )
+            .replace( /&/g, '&amp;' )
+            .replace( /</g, '&lt;' )
+            .replace( />/g, '&gt;' )
+            .replace( /"/g, '&quot;' )
+            .replace( /'/g, '&#039;' )
+            .replace( /`/g, '&#096;' )
+            .replace( /\{/g, '&#123;' )
+            .replace( /\}/g, '&#125;' );
+    };
+}
+
 window.wpErpVue = window.wpErpVue || {};
 
 ;(function($, erpVue ) {
@@ -268,11 +285,11 @@ window.wpErpVue = window.wpErpVue || {};
             },
 
             createdUserName: function() {
-                return ( this.feed.created_by.ID == wpCRMvue.current_user_id ) ? this.i18n.you : this.feed.created_by.display_name;
+                return ( this.feed.created_by.ID == wpCRMvue.current_user_id ) ? this.i18n.you : erpCrmEscHtml( this.feed.created_by.display_name );
             },
 
             createdForUser: function() {
-                return _.contains( this.feed.contact.types, 'company' ) ? this.feed.contact.company : this.feed.contact.first_name + ' ' + this.feed.contact.last_name;
+                return erpCrmEscHtml( _.contains( this.feed.contact.types, 'company' ) ? this.feed.contact.company : this.feed.contact.first_name + ' ' + this.feed.contact.last_name );
             },
         }
     });
@@ -328,11 +345,11 @@ window.wpErpVue = window.wpErpVue || {};
             },
 
             createdUserName: function() {
-                return ( this.feed.created_by.ID == wpCRMvue.current_user_id ) ? this.i18n.you : this.feed.created_by.display_name;
+                return ( this.feed.created_by.ID == wpCRMvue.current_user_id ) ? this.i18n.you : erpCrmEscHtml( this.feed.created_by.display_name );
             },
 
             createdForUser: function() {
-                return _.contains( this.feed.contact.types, 'company' ) ? this.feed.contact.company : this.feed.contact.first_name + ' ' + this.feed.contact.last_name;
+                return erpCrmEscHtml( _.contains( this.feed.contact.types, 'company' ) ? this.feed.contact.company : this.feed.contact.first_name + ' ' + this.feed.contact.last_name );
             },
 
             isRepliedEmail: function() {
@@ -420,15 +437,15 @@ window.wpErpVue = window.wpErpVue || {};
             },
 
             createdUserName: function() {
-                return ( this.feed.created_by.ID == wpCRMvue.current_user_id ) ? this.i18n.you : this.feed.created_by.display_name;
+                return ( this.feed.created_by.ID == wpCRMvue.current_user_id ) ? this.i18n.you : erpCrmEscHtml( this.feed.created_by.display_name );
             },
 
             createdForUser: function() {
-                return _.contains( this.feed.contact.types, 'company' ) ? this.feed.contact.company : this.feed.contact.first_name + ' ' + this.feed.contact.last_name;
+                return erpCrmEscHtml( _.contains( this.feed.contact.types, 'company' ) ? this.feed.contact.company : this.feed.contact.first_name + ' ' + this.feed.contact.last_name );
             },
 
             logType: function() {
-                return ( this.feed.log_type == 'email' ) ? this.i18n.an + ' ' + this.feed.log_type : this.i18n.a + ' ' + this.feed.log_type;
+                return ( this.feed.log_type == 'email' ) ? this.i18n.an + ' ' + erpCrmEscHtml( this.feed.log_type ) : this.i18n.a + ' ' + erpCrmEscHtml( this.feed.log_type );
             },
 
             islogTypeEmail: function() {
@@ -539,11 +556,11 @@ window.wpErpVue = window.wpErpVue || {};
             },
 
             createdUserName: function() {
-                return ( this.feed.created_by.ID == wpCRMvue.current_user_id ) ? this.i18n.you : this.feed.created_by.display_name;
+                return ( this.feed.created_by.ID == wpCRMvue.current_user_id ) ? this.i18n.you : erpCrmEscHtml( this.feed.created_by.display_name );
             },
 
             createdForUser: function() {
-                return _.contains( this.feed.contact.types, 'company' ) ? this.feed.contact.company : this.feed.contact.first_name + ' ' + this.feed.contact.last_name;
+                return erpCrmEscHtml( _.contains( this.feed.contact.types, 'company' ) ? this.feed.contact.company : this.feed.contact.first_name + ' ' + this.feed.contact.last_name );
             },
 
             datetime: function() {

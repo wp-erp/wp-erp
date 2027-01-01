@@ -1,3 +1,20 @@
+if ( typeof window.erpCrmEscHtml !== 'function' ) {
+    /**
+     * Escape a value for use in HTML text or a quoted attribute.
+     */
+    window.erpCrmEscHtml = function( value ) {
+        return String( value === null || typeof value === 'undefined' ? '' : value )
+            .replace( /&/g, '&amp;' )
+            .replace( /</g, '&lt;' )
+            .replace( />/g, '&gt;' )
+            .replace( /"/g, '&quot;' )
+            .replace( /'/g, '&#039;' )
+            .replace( /`/g, '&#096;' )
+            .replace( /\{/g, '&#123;' )
+            .replace( /\}/g, '&#125;' );
+    };
+}
+
 ;( function($, wperp) {
     /* global __,wpErpCrm */
     Vue.config.debug = 1;
@@ -1223,7 +1240,7 @@
                             var name = '(' + __('No name', 'erp') +')';
                         }
 
-                        var link = '<a href="' + item.details_url + '"><strong>' + name + '</strong></a>';
+                        var link = '<a href="' + erpCrmEscHtml( item.details_url ) + '"><strong>' + erpCrmEscHtml( name ) + '</strong></a>';
 
                     } else {
                         if ( item.company ) {
@@ -1232,7 +1249,7 @@
                             var name = '(' + __('No name', 'erp') +')';
                         }
 
-                        var link = '<a href="' + item.details_url + '"><strong>' + name + '</strong></a>';
+                        var link = '<a href="' + erpCrmEscHtml( item.details_url ) + '"><strong>' + erpCrmEscHtml( name ) + '</strong></a>';
                     }
 
                     return link;
@@ -1248,7 +1265,7 @@
                 },
 
                 contactOwner: function( value, item ) {
-                    return ( Object.keys( item.assign_to ).length > 0 ) ? '<a>' + item.assign_to.display_name + '</a>' : '—';
+                    return ( Object.keys( item.assign_to ).length > 0 ) ? '<a>' + erpCrmEscHtml( item.assign_to.display_name ) + '</a>' : '—';
                 },
 
                 checkPermission: function( item ) {
@@ -1798,7 +1815,7 @@
                     var value = this.$refs.vtable.getParamByName('filter_assign_contact');
                     if ( value ) {
                         $('select#erp-select-user-for-assign-contact')
-                            .append('<option value="' + this.$refs.vtable.customData.filter_contact_company.id + '" selected>' + this.$refs.vtable.customData.filter_assign_contact.display_name + '</option>').trigger('change')
+                            .append( $('<option>').val( this.$refs.vtable.customData.filter_assign_contact.id ).text( this.$refs.vtable.customData.filter_assign_contact.display_name ).prop( 'selected', true ) ).trigger('change')
                     }
                 },
 
@@ -1806,7 +1823,7 @@
                     var value = this.$refs.vtable.getParamByName('filter_contact_company');
                     if ( value ) {
                         $('select#erp-select-contact-company')
-                            .append('<option value="' + this.$refs.vtable.customData.filter_contact_company.id + '" selected>' + this.$refs.vtable.customData.filter_contact_company.display_name + '</option>').trigger('change')
+                            .append( $('<option>').val( this.$refs.vtable.customData.filter_contact_company.id ).text( this.$refs.vtable.customData.filter_contact_company.display_name ).prop( 'selected', true ) ).trigger('change')
                     }
                 },
 

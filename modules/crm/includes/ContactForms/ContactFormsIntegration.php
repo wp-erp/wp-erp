@@ -86,6 +86,9 @@ class ContactFormsIntegration {
      * @return void
      */
     public function save_submitted_form_data( $data, $plugin, $form_id ) {
+        // Typed by a visitor into a public form.
+        $data = is_array( $data ) ? map_deep( $data, 'sanitize_textarea_field' ) : [];
+
         $cfi_settings = get_option( 'wperp_crm_contact_forms', '' );
 
         if ( ! empty( $cfi_settings[ $plugin ][ $form_id ] ) ) {
@@ -98,7 +101,9 @@ class ContactFormsIntegration {
             ];
 
             foreach ( $settings as $field => $option ) {
-                if ( !empty( $option ) ) {
+                // A mapped field the visitor did not send (an unticked box, a
+                // field removed from the form) has nothing to copy.
+                if ( ! empty( $option ) && isset( $data[ $field ] ) && is_scalar( $data[ $field ] ) ) {
                     if ( 'full_name' === $option ) {
                         $name_arr = explode( ' ', $data[ $field ] );
 
@@ -136,6 +141,35 @@ class ContactFormsIntegration {
             }
 
             $contact = apply_filters( 'erp_pre_contact_form_people_data', $contact, $data, $plugin, $form_id );
+
+            // The form is public. Anyone can type someone else's email, so a
+            // submission must never rewrite a record that already exists: it
+            // may only add that person to the form's contact group.
+            $existing_people = ! empty( $contact['email'] )
+                ? \WeDevs\ERP\Framework\Models\People::where( 'email', $contact['email'] )->first()
+                : null;
+
+            if ( $existing_people && $existing_people->id ) {
+                // Add to the form's group only when the contact has no row for
+                // it at all. Their other groups are left alone, and a group
+                // they unsubscribed from stays unsubscribed.
+                if ( ! empty( $contact_group ) && $existing_people->hasType( 'contact' ) ) {
+                    $has_row = \WeDevs\ERP\CRM\Models\ContactSubscriber::where( 'user_id', $existing_people->id )
+                        ->where( 'group_id', absint( $contact_group ) )
+                        ->exists();
+
+                    if ( ! $has_row ) {
+                        erp_crm_create_new_contact_subscriber(
+                            [
+                                'group_id' => absint( $contact_group ),
+                                'user_id'  => $existing_people->id,
+                            ]
+                        );
+                    }
+                }
+
+                return;
+            }
 
             $people_id = erp_insert_people( $contact );
 

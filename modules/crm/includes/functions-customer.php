@@ -115,7 +115,7 @@ function erp_crm_get_employees( $args = [] ) {
 
     if ( false === $results ) {
         $results = $employee_result
-            ->orderBy( $args['orderby'], $args['order'] )
+            ->orderBy( erp_sanitize_sql_column( $args['orderby'], 'id' ), erp_sanitize_sql_order( $args['order'], 'DESC' ) )
             ->get()
             ->toArray();
 
@@ -162,7 +162,7 @@ function erp_crm_get_crm_user_html_dropdown( $selected = '' ) {
                 $title = $user->display_name;
             }
 
-            $dropdown .= sprintf( "<option value='%s'%s>%s</option>\n", $user->ID, selected( $selected, $user->ID, false ), $title );
+            $dropdown .= sprintf( "<option value='%s'%s>%s</option>\n", absint( $user->ID ), selected( $selected, $user->ID, false ), erp_esc_template_html( $title ) );
         }
     }
 
@@ -266,7 +266,7 @@ function erp_crm_get_life_stages_dropdown( $label = [], $selected = '' ) {
 
     if ( $life_stages ) {
         foreach ( $life_stages as $key => $title ) {
-            $dropdown .= sprintf( "<option value='%s'%s>%s</option>\n", $key, selected( $selected, $key, false ), $title );
+            $dropdown .= sprintf( "<option value='%s'%s>%s</option>\n", esc_attr( $key ), selected( $selected, $key, false ), erp_esc_template_html( $title ) );
         }
     }
 
@@ -616,8 +616,8 @@ function erp_crm_customer_prepare_schedule_postdata( $postdata ) {
         return;
     }
 
-    $attachments     = ( isset( $postdata['attachments'] ) ) ? $postdata['attachments'] : [];
-    $old_attachments = ( isset( $postdata['old_attachments'] ) ) ? $postdata['old_attachments'] : [];
+    $attachments     = ( isset( $postdata['attachments'] ) ) ? erp_crm_validate_attachments( $postdata['attachments'] ) : [];
+    $old_attachments = ( isset( $postdata['old_attachments'] ) ) ? erp_crm_validate_attachments( $postdata['old_attachments'] ) : [];
 
     if ( ! empty( $old_attachments) ) {
         foreach( $old_attachments as $old_atch ) {
@@ -718,7 +718,8 @@ function erp_crm_get_feed_activity( $args = [] ) {
     $postdata = wp_parse_args( $args, $default );
 
     $last_changed = erp_cache_get_last_changed( 'crm', 'feeds' );
-    $cache_key    = 'erp-feeds-' . md5( serialize( $postdata ) ).": $last_changed";
+    // Agents get a result scoped to their own contacts, so the cache is per user
+    $cache_key    = 'erp-feeds-' . md5( serialize( $postdata ) . '|' . get_current_user_id() ).": $last_changed";
     $feeds        = wp_cache_get( $cache_key, 'erp' );
 
     if ( false === $feeds ) {
@@ -1245,7 +1246,7 @@ function erp_crm_get_contact_groups( $args = [] ) {
         }
 
         // Render all collection of data according to above filter (Main query)
-        $results = $contact_group->orderBy( $args['orderby'], $args['order'] )
+        $results = $contact_group->orderBy( erp_sanitize_sql_column( $args['orderby'], 'id' ), erp_sanitize_sql_order( $args['order'], 'DESC' ) )
             ->get()
             ->toArray();
 
@@ -1361,7 +1362,7 @@ function erp_crm_get_subscriber_contact( $args = [] ) {
 
     $args           = wp_parse_args( $args, $defaults );
     $last_changed   = erp_cache_get_last_changed( 'crm', 'contact_group_subscriber' );
-    $cache_key      = 'erp-crm-subscriber-contact-' . md5( serialize( $args ) ).":$last_changed";
+    $cache_key      = 'erp-crm-subscriber-contact-' . md5( serialize( $args ) . '|' . get_current_user_id() ).":$last_changed";
     $items          = wp_cache_get( $cache_key, 'erp' );
 
     if ( false === $items ) {
@@ -1443,7 +1444,7 @@ function erp_crm_get_contact_group_dropdown( $label = [] ) {
     $unsubscribe_text = '';
 
     foreach ( $groups as $key => $group ) {
-        $list[ $key ] = '<span class="group-name">' . $group . '</span>';
+        $list[ $key ] = '<span class="group-name">' . esc_html( $group ) . '</span>';
     }
 
     if ( $label ) {
@@ -1499,7 +1500,7 @@ function erp_crm_create_new_contact_subscriber( $args = [] ) {
     $subscriber = \WeDevs\ERP\CRM\Models\ContactSubscriber::create( $args );
 
     $contact = new \WeDevs\ERP\CRM\Contact( $subscriber->user_id );
-    $hash_id = sha1( microtime() . 'erp-subscription' . $args['group_id'] . $args['user_id'] );
+    $hash_id = bin2hex( random_bytes( 20 ) );
 
     if ( ! $contact->hash ) {
         $contact->update_contact_hash( $hash_id );
@@ -1666,7 +1667,7 @@ function erp_crm_edit_contact_subscriber( $groups, $user_id ) {
             $data = [
                 'user_id'  => $user_id,
                 'group_id' => $new_group_id,
-                'hash'     => sha1( microtime() . 'erp-subscription' . $new_group_id . $user_id ),
+                'hash'     => bin2hex( random_bytes( 20 ) ),
             ];
 
             erp_crm_create_new_contact_subscriber( $data );
@@ -2743,7 +2744,7 @@ function erp_crm_save_email_activity( $email, $inbound_email_address ) {
         $headers .= 'Content-Type: text/html; charset=UTF-8' . "\r\n";
 
         $server_host = apply_filters( 'erp_crm_activity_server_host', erp_crm_get_server_host() );
-        $message_id  = md5( uniqid( time() ) ) . '.' . $contact_id . '.' . $contact_owner_id . '.r2@' . $server_host;
+        $message_id  = erp_crm_generate_email_thread_id( $contact_id, $contact_owner_id, 'r2' ) . '@' . $server_host;
 
         $custom_headers = [
             'Message-ID'  => "<{$message_id}>",
@@ -2835,7 +2836,7 @@ function erp_crm_save_contact_owner_email_activity( $email, $inbound_email_addre
     $headers .= 'Content-Type: text/html; charset=UTF-8' . "\r\n";
 
     $server_host = apply_filters( 'erp_crm_activity_server_host', erp_crm_get_server_host() );
-    $message_id  = md5( uniqid( time() ) ) . '.' . $save_data['user_id'] . '.' . $save_data['created_by'] . '.r1@' . $server_host;
+    $message_id  = erp_crm_generate_email_thread_id( $save_data['user_id'], $save_data['created_by'], 'r1' ) . '@' . $server_host;
 
     $custom_headers = [
         'Message-ID'  => "<{$message_id}>",
@@ -3000,8 +3001,22 @@ function erp_crm_get_email_from_name() {
  */
 function erp_crm_track_email_opened() {
     if ( isset( $_GET['aid'] ) ) {
-        $activity = \WeDevs\ERP\CRM\Models\Activity::find( sanitize_text_field( wp_unslash( $_GET['aid'] ) ) );
-        $extra    = json_decode( base64_decode( $activity->extra ), true );
+        $activity = \WeDevs\ERP\CRM\Models\Activity::find( absint( wp_unslash( $_GET['aid'] ) ) );
+
+        // This endpoint is public. It may only stamp an email that exists, and
+        // only a bounded number of times, or it becomes a way to bloat any row.
+        if ( ! $activity || 'email' !== $activity->type ) {
+            status_header( 404 );
+            exit;
+        }
+
+        $extra = json_decode( base64_decode( $activity->extra ), true );
+        $extra = is_array( $extra ) ? $extra : [];
+
+        if ( isset( $extra['email_opened_at'] ) && is_array( $extra['email_opened_at'] ) && count( $extra['email_opened_at'] ) >= 100 ) {
+            status_header( 204 );
+            exit;
+        }
 
         if ( isset( $extra['email_opened_at'] ) && ! is_array( $extra['email_opened_at'] ) ) {
             $tmp                        = $extra['email_opened_at'];
@@ -3218,7 +3233,7 @@ function erp_crm_activity_assign_dropdown_html( $contact_id, $selected = '' ) {
                         $title = $user->display_name;
                     }
 
-                    $dropdown .= sprintf( "<option value='%s'%s>%s</option>\n", $user->ID, selected( $selected, $user->ID, false ), $title );
+                    $dropdown .= sprintf( "<option value='%s'%s>%s</option>\n", absint( $user->ID ), selected( $selected, $user->ID, false ), erp_esc_template_html( $title ) );
                 }
             }
         }
@@ -3227,7 +3242,7 @@ function erp_crm_activity_assign_dropdown_html( $contact_id, $selected = '' ) {
 
         if( intval( $curr_user->ID ) === intval( $contact->contact_owner ) ) {
             $title = sprintf( '%s ( %s )', __( 'Me', 'erp' ), $curr_user->display_name );
-            $dropdown .= sprintf( "<option value='%s'%s>%s</option>", $curr_user->ID, 'selected', $title );
+            $dropdown .= sprintf( "<option value='%s'%s>%s</option>", absint( $curr_user->ID ), ' selected', erp_esc_template_html( $title ) );
         }
     }
 
@@ -3419,7 +3434,7 @@ function erp_crm_get_save_replies( $args = [] ) {
         }
 
         // Render all collection of data according to above filter (Main query)
-        $results = $save_replies->orderBy( $args['orderby'], $args['order'] )
+        $results = $save_replies->orderBy( erp_sanitize_sql_column( $args['orderby'], 'id' ), erp_sanitize_sql_order( $args['order'], 'DESC' ) )
             ->get()
             ->toArray();
 
@@ -3511,7 +3526,8 @@ function erp_crm_render_save_replies( $template_id, $contact_id ) {
                 } elseif ( $shortcode == '%state%' ) {
                     $data[] = erp_get_state_name( $contacts_info->country, $contacts_info->{$shortcode_val['key']} );
                 } else {
-                    $data[] = $contacts_info->{$shortcode_val['key']};
+                    // The result is put into the editor as HTML
+                    $data[] = esc_html( (string) $contacts_info->{$shortcode_val['key']} );
                 }
             }
         }
@@ -3772,6 +3788,12 @@ function erp_crm_check_new_inbound_emails() {
                 $message_id       = $matches[1];
                 $message_id_parts = explode( '.', $message_id );
 
+                // Anyone can send an email to the inbox and write any ids into
+                // its References header
+                if ( ! erp_crm_is_trusted_inbound_email( $email, $message_id_parts ) ) {
+                    continue;
+                }
+
                 $email['hash'] = $message_id_parts[0];
                 $email['cid']  = $message_id_parts[1];
                 $email['sid']  = $message_id_parts[2];
@@ -3869,7 +3891,7 @@ function erp_crm_contact_source_dropdown( $selected = '' ) {
 
     if ( $sources ) {
         foreach ( $sources as $key => $title ) {
-            $dropdown .= sprintf( "<option value='%s'%s>%s</option>\n", $key, selected( $selected, $key, false ), $title );
+            $dropdown .= sprintf( "<option value='%s'%s>%s</option>\n", esc_attr( $key ), selected( $selected, $key, false ), erp_esc_template_html( $title ) );
         }
     }
 
@@ -4488,6 +4510,140 @@ function erp_crm_get_tasks_menu_html( $selected = '' ) {
 }
 
 /**
+ * Build the Message-ID local part that ties a CRM email to its contact and owner
+ *
+ * A reply quotes it back in its References header, which is how an inbound
+ * email finds its place in a timeline. The first part is signed, so the ids
+ * in it cannot simply be typed in by whoever sends an email to the inbox.
+ *
+ * @param int    $contact_id Contact (people) id
+ * @param int    $user_id    WP user id of the owner or sender
+ * @param string $type       r1 or r2
+ *
+ * @return string
+ */
+function erp_crm_generate_email_thread_id( $contact_id, $user_id, $type ) {
+    $contact_id = absint( $contact_id );
+    $user_id    = absint( $user_id );
+    $type       = 'r1' === $type ? 'r1' : 'r2';
+    $nonce      = bin2hex( random_bytes( 8 ) );
+    $signature  = substr( hash_hmac( 'sha256', "$nonce.$contact_id.$user_id.$type", wp_salt( 'auth' ) ), 0, 32 );
+
+    return "{$nonce}{$signature}.{$contact_id}.{$user_id}.{$type}";
+}
+
+/**
+ * Whether an inbound email may be filed under the contact and user its References header names
+ *
+ * @param array $email Parsed email, with its headers
+ * @param array $parts The four parts of the thread id: token, contact id, user id, type
+ *
+ * @return bool
+ */
+function erp_crm_is_trusted_inbound_email( $email, $parts ) {
+    if ( count( $parts ) < 4 ) {
+        return false;
+    }
+
+    list( $token, $contact_id, $user_id, $type ) = $parts;
+
+    $trusted = false;
+
+    if ( 48 === strlen( $token ) ) {
+        $nonce    = substr( $token, 0, 16 );
+        $expected = substr( hash_hmac( 'sha256', $nonce . '.' . absint( $contact_id ) . '.' . absint( $user_id ) . '.' . $type, wp_salt( 'auth' ) ), 0, 32 );
+        $trusted  = hash_equals( $expected, substr( $token, 16 ) );
+    } elseif ( erp_crm_accepts_unsigned_email_threads() ) {
+        // An email sent before thread ids were signed. Its reply is accepted
+        // only from one of the two people the thread is between, and only for
+        // a limited time after the upgrade: a From header can be forged, so
+        // this path must not stay open.
+        $from = isset( $email['headers']['From'] ) ? (string) $email['headers']['From'] : '';
+
+        if ( preg_match( '/[A-Z0-9._%+\'-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i', $from, $match ) ) {
+            $sender  = strtolower( $match[0] );
+            $contact = \WeDevs\ERP\Framework\Models\People::find( absint( $contact_id ) );
+            $user    = get_userdata( absint( $user_id ) );
+
+            $trusted = ( $contact && $contact->email && strtolower( $contact->email ) === $sender )
+                || ( $user && strtolower( $user->user_email ) === $sender );
+        }
+    }
+
+    return (bool) apply_filters( 'erp_crm_is_trusted_inbound_email', $trusted, $email, $parts );
+}
+
+/**
+ * Whether replies to emails sent before thread ids were signed are still accepted
+ *
+ * Open for 90 days from the first inbound check after the upgrade, so threads
+ * already in progress keep working, then closed for good.
+ *
+ * @return bool
+ */
+function erp_crm_accepts_unsigned_email_threads() {
+    $since = (int) get_option( 'erp_crm_signed_thread_ids_since', 0 );
+
+    if ( ! $since ) {
+        $since = time();
+        update_option( 'erp_crm_signed_thread_ids_since', $since, false );
+    }
+
+    $accepts = ( time() - $since ) < 90 * DAY_IN_SECONDS;
+
+    return (bool) apply_filters( 'erp_crm_accepts_unsigned_email_threads', $accepts, $since );
+}
+
+/**
+ * Keep only attachments that are real files inside the CRM attachment directory
+ *
+ * Attachment data comes back from the browser. Its `path` is handed to the
+ * mailer, so an unchecked path would mail any file the server can read.
+ *
+ * @param mixed $attachments List of attachments, each with a `path`
+ *
+ * @return array
+ */
+function erp_crm_validate_attachments( $attachments ) {
+    if ( empty( $attachments ) || ! is_array( $attachments ) ) {
+        return [];
+    }
+
+    $dir   = realpath( erp_crm_get_attachment_dir() );
+    $valid = [];
+
+    if ( ! $dir ) {
+        return [];
+    }
+
+    $dir = trailingslashit( wp_normalize_path( $dir ) );
+
+    foreach ( $attachments as $attachment ) {
+        if ( ! is_array( $attachment ) || empty( $attachment['path'] ) || ! is_string( $attachment['path'] ) ) {
+            continue;
+        }
+
+        // Only the file name is taken from the request. The directory is ours.
+        $real = realpath( $dir . wp_basename( wp_normalize_path( $attachment['path'] ) ) );
+
+        if ( ! $real ) {
+            continue;
+        }
+
+        $real = wp_normalize_path( $real );
+
+        if ( 0 !== strpos( $real, $dir ) || ! is_file( $real ) ) {
+            continue;
+        }
+
+        $attachment['path'] = $real;
+        $valid[]            = $attachment;
+    }
+
+    return $valid;
+}
+
+/**
  * Retrieves directory path for CRM attachments.
  * If the uploads dir for CRM doesn't exist, it will be created.
  *
@@ -4502,6 +4658,11 @@ function erp_crm_get_attachment_dir() {
 
     if ( ! file_exists( $full_path ) ) {
         wp_mkdir_p( $full_path );
+    }
+
+    // Customer documents live here. Stop the web server listing them.
+    if ( is_dir( $full_path ) && ! file_exists( trailingslashit( $full_path ) . 'index.php' ) ) {
+        @file_put_contents( trailingslashit( $full_path ) . 'index.php', "<?php\n// Silence is golden.\n" ); // phpcs:ignore
     }
 
     return $full_path;

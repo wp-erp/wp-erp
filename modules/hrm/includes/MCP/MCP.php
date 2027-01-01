@@ -19,7 +19,7 @@ class MCP {
 	/**
 	 * Bumped whenever this subsystem's tables change shape.
 	 */
-	const SCHEMA_VERSION = 2;
+	const SCHEMA_VERSION = 3;
 
 	/**
 	 * Where the installed schema version is recorded.
@@ -53,15 +53,69 @@ class MCP {
 		$instance = new self();
 
 		add_action( 'rest_api_init', [ $instance, 'register_routes' ] );
-		add_action( 'admin_init', [ $instance, 'maybe_install' ] );
-		add_action( 'admin_init', [ $instance, 'schedule_pruning' ] );
+		// On init, not admin_init: a site updated in place may serve token
+		// requests before anyone opens the dashboard, and those need the
+		// current schema and the pruning job.
+		add_action( 'init', [ $instance, 'maybe_install' ] );
+		add_action( 'init', [ $instance, 'schedule_pruning' ] );
 		add_action( self::PRUNE_HOOK, [ $instance, 'prune_log' ] );
+
+		// A changed password means the account may have been in someone
+		// else's hands, so everything issued in its name stops working.
+		add_action( 'after_password_reset', [ __CLASS__, 'revoke_on_password_reset' ] );
+		add_action( 'profile_update', [ __CLASS__, 'revoke_on_password_change' ], 10, 2 );
+		add_action( 'deleted_user', [ __CLASS__, 'revoke_for_user' ] );
+		add_action( 'remove_user_from_blog', [ __CLASS__, 'revoke_for_user' ] );
 
 		// The well-known documents and the consent screen sit outside REST.
 		( new OAuth( new TokenManager() ) )->register();
 
 		// Other plugins that accept bearer tokens must not get to refuse ours.
 		( new AuthShield() )->register();
+	}
+
+	/**
+	 * Revoke a user's tokens after a password reset.
+	 *
+	 * @param \WP_User $user The user.
+	 *
+	 * @return void
+	 */
+	public static function revoke_on_password_reset( $user ): void {
+		if ( $user instanceof \WP_User ) {
+			self::revoke_for_user( (int) $user->ID );
+		}
+	}
+
+	/**
+	 * Revoke a user's tokens when a profile update changed the password.
+	 *
+	 * @param int      $user_id  The user.
+	 * @param \WP_User $old_user The user as it was before the update.
+	 *
+	 * @return void
+	 */
+	public static function revoke_on_password_change( $user_id, $old_user ): void {
+		$user = get_userdata( (int) $user_id );
+
+		if ( $user && $old_user instanceof \WP_User && $user->user_pass !== $old_user->user_pass ) {
+			self::revoke_for_user( (int) $user_id );
+		}
+	}
+
+	/**
+	 * Revoke every token issued in a user's name.
+	 *
+	 * @param int $user_id The user.
+	 *
+	 * @return void
+	 */
+	public static function revoke_for_user( $user_id ): void {
+		if ( self::SCHEMA_VERSION !== (int) get_option( self::SCHEMA_OPTION ) ) {
+			return;
+		}
+
+		( new TokenManager() )->revoke_all_for_user( (int) $user_id );
 	}
 
 	/**
@@ -126,10 +180,13 @@ class MCP {
 			expires_at datetime DEFAULT NULL,
 			client_id varchar(64) DEFAULT NULL,
 			refresh_hash char(64) DEFAULT NULL,
+			prev_refresh_hash char(64) DEFAULT NULL,
+			refresh_expires_at datetime DEFAULT NULL,
 			PRIMARY KEY  (id),
 			UNIQUE KEY uk_token_hash (token_hash),
 			KEY idx_user_id (user_id),
-			KEY idx_refresh_hash (refresh_hash)
+			KEY idx_refresh_hash (refresh_hash),
+			KEY idx_prev_refresh_hash (prev_refresh_hash)
 		) {$charset_collate};"
 		);
 
@@ -189,6 +246,7 @@ class MCP {
 	 */
 	public function prune_log(): void {
 		OAuth::prune_clients();
+		( new TokenManager() )->prune();
 
 		$days = Settings::get()['log_retention_days'];
 

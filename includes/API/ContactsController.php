@@ -178,7 +178,21 @@ class ContactsController extends REST_Controller {
         // A create request must never point at an existing record.
         unset( $item['id'] );
 
+        // Only contacts and companies are made here, and an agent can only
+        // create records of their own.
+        if ( ! isset( $item['type'] ) || ! in_array( $item['type'], [ 'contact', 'company' ], true ) ) {
+            $item['type'] = 'contact';
+        }
+
+        if ( ! $this->is_crm_manager() ) {
+            $item['contact_owner'] = get_current_user_id();
+        }
+
         $id   = erp_insert_people( $item );
+
+        if ( is_wp_error( $id ) ) {
+            return $id;
+        }
 
         $contact = erp_get_people( $id );
 
@@ -201,8 +215,28 @@ class ContactsController extends REST_Controller {
     public function create_contacts( $request ) {
         $contacts = json_decode( $request->get_body(), true );
 
+        if ( ! is_array( $contacts ) ) {
+            return new WP_Error( 'rest_invalid_param', __( 'A list of contacts is expected.', 'erp' ), [ 'status' => 400 ] );
+        }
+
+        $is_manager = $this->is_crm_manager();
+
         foreach ( $contacts as $contact ) {
+            if ( ! is_array( $contact ) ) {
+                continue;
+            }
+
             $item = $this->prepare_item_for_database( $contact );
+
+            // Only contacts and companies are made here, and an agent can
+            // only create records of their own.
+            if ( ! isset( $item['type'] ) || ! in_array( $item['type'], [ 'contact', 'company' ], true ) ) {
+                $item['type'] = 'contact';
+            }
+
+            if ( ! $is_manager ) {
+                $item['contact_owner'] = get_current_user_id();
+            }
 
             // A create request must never point at an existing record.
             unset( $item['id'] );
@@ -241,9 +275,26 @@ class ContactsController extends REST_Controller {
             unset( $request['type'] );
         }
 
+        // This is the CRM route: vendor, customer and employee records are
+        // not edited through it.
+        $types = isset( $item->types ) ? (array) $item->types : [];
+
+        if ( ! array_intersect( [ 'contact', 'company' ], $types ) ) {
+            return new WP_Error( 'rest_contact_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
+        }
+
         $item = $this->prepare_item_for_database( $request );
 
-        erp_insert_people( $item );
+        // Handing a contact to someone else is a manager's decision.
+        if ( ! $this->is_crm_manager() ) {
+            unset( $item['contact_owner'] );
+        }
+
+        $result = erp_insert_people( $item );
+
+        if ( is_wp_error( $result ) ) {
+            return $result;
+        }
 
         $contact = erp_get_people( $id );
 
@@ -265,6 +316,10 @@ class ContactsController extends REST_Controller {
     public function delete_contact( $request ) {
         $id = (int) $request['id'];
 
+        if ( ! erp_get_people( $id ) ) {
+            return new WP_Error( 'rest_contact_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
+        }
+
         $data = [
             'id'   => $id,
             'hard' => false,
@@ -274,6 +329,15 @@ class ContactsController extends REST_Controller {
         erp_delete_people( $data );
 
         return new WP_REST_Response( true, 204 );
+    }
+
+    /**
+     * Whether the caller manages the CRM, or the site
+     *
+     * @return bool
+     */
+    protected function is_crm_manager() {
+        return current_user_can( 'manage_options' ) || erp_crm_is_current_user_manager();
     }
 
     /**

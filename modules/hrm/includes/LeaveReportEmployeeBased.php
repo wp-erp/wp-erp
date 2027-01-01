@@ -161,7 +161,7 @@ class LeaveReportEmployeeBased extends \WP_List_Table {
             $url  = admin_url( "admin.php?page=erp-hr&section=people&sub-section=employee&amp;action=view&amp;id={$item}" );
             $name = $this->get_user_full_name( $user );
 
-            return "<a href='{$url}'><strong>{$name}</strong></a>";
+            return "<a href='" . esc_url( $url ) . "'><strong>" . esc_html( $name ) . '</strong></a>';
         } else {
             return ' - ';
         }

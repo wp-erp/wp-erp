@@ -133,7 +133,7 @@ function erp_get_peoples( $args = [] ) {
             $meta_value = isset( $meta_query['meta_value'] ) ? $meta_query['meta_value'] : '';
             $compare    = isset( $meta_query['compare'] ) ? $meta_query['compare'] : '=';
 
-            $sql['where'][] = "AND people_meta.meta_key='$meta_key' and people_meta.meta_value='$meta_value'";
+            $sql['where'][] = $wpdb->prepare( 'AND people_meta.meta_key = %s and people_meta.meta_value = %s', $meta_key, $meta_value );
         }
 
         if ( ! empty( $life_stage ) ) {
@@ -285,6 +285,11 @@ function erp_delete_people( $data = [] ) {
         } else {
             $people   = \WeDevs\ERP\Framework\Models\People::with( 'types' )->find( $people_id );
             $type_obj = \WeDevs\ERP\Framework\Models\PeopleTypes::name( $data['type'] )->first();
+
+            if ( ! $people || ! $type_obj ) {
+                continue;
+            }
+
             $people->softDeleteType( $type_obj );
         }
 
@@ -417,7 +422,12 @@ function erp_get_people_by( $field, $value ) {
         return new WP_Error( 'no-value', __( 'No value provided', 'erp' ) );
     }
 
-    $cache_key = 'erp-people-by-' . md5( serialize( $value ) );
+    // The field becomes a column name in the query
+    if ( ! in_array( $field, [ 'id', 'user_id', 'email', 'phone', 'mobile', 'hash', 'company' ], true ) ) {
+        return new WP_Error( 'invalid-field', __( 'Invalid field provided', 'erp' ) );
+    }
+
+    $cache_key = 'erp-people-by-' . $field . '-' . md5( serialize( $value ) );
     $people    = wp_cache_get( $cache_key, 'erp' );
 
     if ( false === $people ) {
@@ -604,8 +614,20 @@ function erp_insert_people( $args = [], $return_object = false ) {
         }
     }
 
+    // Every writer ends up here (REST, AJAX, imports, contact forms), and these
+    // fields are shown in lists and timelines, so no markup is kept in them.
+    foreach ( [ 'first_name', 'last_name', 'company', 'other', 'fax', 'street_1', 'street_2', 'city', 'state', 'postal_code', 'country', 'currency', 'life_stage' ] as $text_field ) {
+        if ( isset( $args[ $text_field ] ) && is_scalar( $args[ $text_field ] ) ) {
+            $args[ $text_field ] = sanitize_text_field( (string) $args[ $text_field ] );
+        }
+    }
+
+    if ( isset( $args['notes'] ) && is_scalar( $args['notes'] ) ) {
+        $args['notes'] = sanitize_textarea_field( (string) $args['notes'] );
+    }
+
     //sensitization
-    $args['email'] = strtolower( trim( $args['email'] ) );
+    $args['email'] = strtolower( trim( sanitize_text_field( (string) $args['email'] ) ) );
 
     if ( ! empty( $args['phone'] ) ) {
         $args['phone'] = erp_sanitize_phone_number( $args['phone'], true );
@@ -740,9 +762,23 @@ function erp_insert_people( $args = [], $return_object = false ) {
         }
 
         $args['created_by'] = get_current_user_id() ? get_current_user_id() : 1;
-        $args['hash']       = sha1( microtime() . 'erp-unique-hash-id' . $args['email'] );
+        $args['hash']       = bin2hex( random_bytes( 20 ) );
 
         $existing_people_by_email = \WeDevs\ERP\Framework\Models\People::where( 'email', $args['email'] )->first();
+
+        // No id was given, yet a record with this email exists and is about to
+        // be updated in place. A CRM agent may only do that to a contact they
+        // are allowed to edit; otherwise knowing an email would be enough to
+        // overwrite, and take ownership of, someone else's contact.
+        if (
+            ! empty( $existing_people_by_email->email )
+            && function_exists( 'erp_crm_is_current_user_crm_agent' )
+            && erp_crm_is_current_user_crm_agent()
+            && ! erp_crm_is_current_user_manager()
+            && ! current_user_can( 'erp_crm_edit_contact', $existing_people_by_email->id )
+        ) {
+            return new WP_Error( 'people-exists', __( 'A record with this email address already exists.', 'erp' ) );
+        }
 
         if ( ! empty( $existing_people_by_email->email ) && $existing_people_by_email->hasType( $people_type ) ) {
             $is_existing_people = true;
@@ -867,8 +903,8 @@ function erp_insert_people( $args = [], $return_object = false ) {
     $hash = $people->hash;
 
     if ( empty( $hash ) ) {
-        $hash_id = sha1( microtime() . 'erp-unique-hash-id' . $people->email );
-        $people->update( [ 'hash', $hash_id ] );
+        $hash_id = bin2hex( random_bytes( 20 ) );
+        $people->update( [ 'hash' => $hash_id ] );
     }
 
     erp_crm_purge_cache( [

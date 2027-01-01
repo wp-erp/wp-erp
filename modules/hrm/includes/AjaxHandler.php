@@ -144,14 +144,36 @@ class AjaxHandler {
 	public function search_live_employee() {
 		$this->verify_hrm_nonce();
 
-        $employee_name = isset( $_POST['employee_name'] ) ? sanitize_text_field( wp_unslash( $_POST['employee_name'] ) ) : ''; // phpcs:ignore.
+		if ( ! current_user_can( 'erp_list_employee' ) ) {
+			$this->send_error( array( 'data' => __( 'You do not have sufficient permissions to do this action', 'erp' ) ) );
+		}
+
+		$employee_name = isset( $_POST['employee_name'] ) ? sanitize_text_field( wp_unslash( $_POST['employee_name'] ) ) : '';
 		$users_found   = erp_hr_get_employees( array( 's' => $employee_name ) );
 		$employees     = array();
+
+		// The live search only draws an avatar, a name and a designation, so
+		// that is all it gets. Sending the whole employee record handed every
+		// employee the personal and pay details of everyone they searched for.
+		// The scripts drop these values straight into markup, hence the escaping.
 		foreach ( $users_found as $employee ) {
-			$employee                        = ( new Employee( $employee->get_data()['user_id'] ) )->to_array();
-			$designation                     = ! empty( $employee['work']['designation'] ) ? erp_hr_get_single_designation( (int) $employee['work']['designation'] ) : array();
-			$employee['work']['designation'] = ! empty( $designation ) ? $designation->data : '';
-			$employees[]                     = $employee;
+			$designation_id = (int) $employee->get_designation();
+			$designation    = $designation_id ? erp_hr_get_single_designation( $designation_id ) : null;
+			$title          = ( $designation && ! empty( $designation->data->title ) ) ? $designation->data->title : '';
+
+			$employees[] = array(
+				'id'      => (int) $employee->get_user_id(),
+				'user_id' => (int) $employee->get_user_id(),
+				'name'    => array(
+					'full_name' => esc_html( $employee->get_full_name() ),
+				),
+				'avatar'  => array(
+					'image' => $employee->get_avatar(),
+				),
+				'work'    => array(
+					'designation' => '' !== $title ? array( 'title' => esc_html( $title ) ) : '',
+				),
+			);
 		}
 
 		if ( empty( $employees ) ) {
@@ -274,6 +296,10 @@ class AjaxHandler {
 	 */
 	public function get_holiday() {
 		$this->verify_hrm_nonce();
+
+		if ( ! current_user_can( 'erp_list_employee' ) ) {
+			$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
+		}
 
 		$holiday_id = isset( $_POST['id'] ) ? intval( $_POST['id'] ) : 0;
 
@@ -559,6 +585,11 @@ class AjaxHandler {
 	 * @return void
 	 */
 	public function employee_template_refresh() {
+		// The template carries the nonce that guards employee create/update
+		if ( ! current_user_can( 'erp_create_employee' ) ) {
+			$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
+		}
+
 		ob_start();
 		include WPERP_HRM_JS_TMPL . '/new-employee.php';
 		$this->send_success( array( 'content' => ob_get_clean() ) );
@@ -572,6 +603,10 @@ class AjaxHandler {
 	 * @return void
 	 */
 	public function new_dept_tmp_reload() {
+		if ( ! current_user_can( 'erp_manage_department' ) ) {
+			$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
+		}
+
 		ob_start();
 		include WPERP_HRM_JS_TMPL . '/new-dept.php';
 		$this->send_success( array( 'content' => ob_get_clean() ) );
@@ -586,6 +621,10 @@ class AjaxHandler {
 	 */
 	public function department_get() {
 		$this->verify_hrm_nonce();
+
+		if ( ! current_user_can( 'erp_list_employee' ) ) {
+			$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
+		}
 
 		$id = isset( $_POST['id'] ) ? intval( $_POST['id'] ) : 0;
 
@@ -735,6 +774,10 @@ class AjaxHandler {
 	 */
 	public function designation_get() {
 		$this->verify_hrm_nonce();
+
+		if ( ! current_user_can( 'erp_list_employee' ) ) {
+			$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
+		}
 
 		$id = isset( $_POST['id'] ) ? intval( $_POST['id'] ) : 0;
 
@@ -917,7 +960,7 @@ class AjaxHandler {
 		}
 
 		// Check permission
-		if ( ! current_user_can( 'erp_edit_employee', $user->ID ) ) {
+		if ( ! current_user_can( 'erp_delete_employee' ) ) {
 			$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
 		}
 
@@ -1341,8 +1384,9 @@ class AjaxHandler {
 			'eligible_for_rehire' => $eligible_for_rehire,
 		);
 
-		// Check permission
-		if ( ! current_user_can( 'erp_edit_employee', $user_id ) ) {
+		// Check permission. Editing your own profile is not a licence to
+		// write your own termination record.
+		if ( ! current_user_can( 'erp_can_terminate' ) || erp_hr_is_account_above_current_user( $user_id ) ) {
 			$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
 		}
 
@@ -1371,8 +1415,9 @@ class AjaxHandler {
 			$this->send_error( __( 'Something went wrong! Please try again later.', 'erp' ) );
 		}
 
-		// Check permission
-		if ( ! current_user_can( 'erp_edit_employee', $id ) ) {
+		// Check permission. An employee with a termination scheduled is still
+		// active, and must not be able to cancel it for themselves.
+		if ( ! current_user_can( 'erp_can_terminate' ) || erp_hr_is_account_above_current_user( $id ) ) {
 			$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
 		}
 
@@ -1453,11 +1498,15 @@ class AjaxHandler {
 		}
 
 		// Check permission
-		if ( ! current_user_can( 'erp_edit_employee', $id ) ) {
+		if ( ! current_user_can( 'erp_create_employee' ) ) {
 			$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
 		}
 
 		$user = get_user_by( 'id', intval( $id ) );
+
+		if ( ! $user ) {
+			$this->send_error( __( 'User not found', 'erp' ) );
+		}
 
 		$user->add_role( 'employee' );
 
@@ -1541,7 +1590,7 @@ class AjaxHandler {
 
 		$post_data = array(
 			'title'   => get_the_title(),
-			'content' => wpautop( get_the_content() ),
+			'content' => wp_kses_post( wpautop( get_the_content() ) ),
 		);
 
 		wp_reset_postdata();
@@ -1590,11 +1639,14 @@ class AjaxHandler {
 		$employee_id        = isset( $_POST['employee_id'] ) ? intval( $_POST['employee_id'] ) : 0;
 		$department_lead_id = erp_hr_get_department_lead_by_user( $employee_id );
 
-		// Check permission
+		// Check permission. Reviews are written by HR, the line manager or the
+		// department lead, never by the employee being reviewed.
+		$is_hr_manager = current_user_can( erp_hr_get_manager_role() );
+
 		if (
-			( $employee_id && ! current_user_can( 'erp_edit_employee', $employee_id ) )
-			&&
-			( get_current_user_id() !== $department_lead_id )
+			! $employee_id
+			|| ( ! $is_hr_manager && get_current_user_id() === $employee_id )
+			|| ( ! current_user_can( 'erp_create_review', $employee_id ) && get_current_user_id() !== (int) $department_lead_id )
 		) {
 			$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
 		}
@@ -1611,7 +1663,18 @@ class AjaxHandler {
 			$this->send_error( __( 'Could not find the employee', 'erp' ) );
 		}
 
-		$performance = $employee->add_performance( $_POST );
+		$posted = map_deep( wp_unslash( $_POST ), 'sanitize_textarea_field' );
+
+		// Only HR may record a review in someone else's name
+		if ( ! $is_hr_manager ) {
+			foreach ( array( 'reviewer', 'supervisor', 'reporting_to' ) as $author_field ) {
+				if ( isset( $posted[ $author_field ] ) ) {
+					$posted[ $author_field ] = get_current_user_id();
+				}
+			}
+		}
+
+		$performance = $employee->add_performance( $posted );
 
 		if ( is_wp_error( $performance ) ) {
 			$this->send_error( $performance->get_error_message() );
@@ -1640,10 +1703,10 @@ class AjaxHandler {
 		$department_lead_id = erp_hr_get_department_lead_by_user( $user_id );
 
 		// Check permission
-		if ( ! current_user_can( 'erp_delete_review', $user_id )
-			&&
-			( get_current_user_id() !== $department_lead_id )
-		) {
+		// A department lead may remove reviews of their team, never their own.
+		$is_lead_of_other = get_current_user_id() === (int) $department_lead_id && get_current_user_id() !== $user_id;
+
+		if ( ! current_user_can( 'erp_delete_review', $user_id ) && ! $is_lead_of_other ) {
 			$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
 		}
 
@@ -1973,6 +2036,10 @@ class AjaxHandler {
 			$this->send_error( esc_attr__( 'Please select an employee', 'erp' ) );
 		}
 
+		if ( ! current_user_can( 'erp_leave_create_request', $id ) ) {
+			$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
+		}
+
 		$policy_id = isset( $_POST['type'] ) && ! empty( $_POST['type'] ) ? sanitize_text_field( wp_unslash( $_POST['type'] ) ) : false;
 
 		if ( ! $policy_id ) {
@@ -2066,8 +2133,8 @@ class AjaxHandler {
 		}
 
 		// Check permission
-		if ( ! current_user_can( 'erp_leave_manage' ) ) {
-			$error_string = esc_html__( 'No entitlement found for selected year. Please contact with HR.', 'erp' );
+		if ( ! current_user_can( 'erp_leave_create_request', $employee_id ) ) {
+			$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
 		}
 
 		$financial_year = FinancialYear::find( $f_year );
@@ -2123,7 +2190,20 @@ class AjaxHandler {
 			$this->send_error( __( 'Please select a policy', 'erp' ) );
 		}
 
-		$balance = erp_hr_leave_get_balance_for_single_entitlement( $policy_id );
+		if ( ! current_user_can( 'erp_leave_create_request', $employee_id ) ) {
+			$this->send_error( __( 'You do not have sufficient permissions to do this action', 'erp' ) );
+		}
+
+		// The entitlement must belong to the employee the caller may act for
+		$entitlement = LeaveEntitlement::find( $policy_id );
+
+		if ( ! $entitlement || (int) $entitlement->user_id !== (int) $employee_id ) {
+			$this->send_error( __( 'Invalid leave policy.', 'erp' ) );
+		}
+
+		$extra_leaves = 0;
+		$content      = '';
+		$balance      = erp_hr_leave_get_balance_for_single_entitlement( $policy_id );
 
 		if ( array_key_exists( 'available', $balance ) ) {
 			$available = $balance['available'];

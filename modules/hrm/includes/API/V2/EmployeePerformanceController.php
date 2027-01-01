@@ -161,6 +161,15 @@ class EmployeePerformanceController extends RestController {
 			return $invalid;
 		}
 
+		// Only HR may record a review in someone else's name
+		if ( ! current_user_can( erp_hr_get_manager_role() ) ) {
+			foreach ( [ 'reviewer', 'supervisor', 'reporting_to' ] as $author_field ) {
+				if ( isset( $params[ $author_field ] ) ) {
+					$params[ $author_field ] = get_current_user_id();
+				}
+			}
+		}
+
 		$result = $employee->add_performance( $params );
 
 		if ( is_wp_error( $result ) ) {

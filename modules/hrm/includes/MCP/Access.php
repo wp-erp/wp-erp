@@ -252,6 +252,13 @@ class Access {
 				return $levels;
 			}
 
+			// A rule was written for someone with a role on this site. Once
+			// they hold none of the roles MCP can be granted to (demoted, or
+			// removed from the site) the rule no longer speaks for them.
+			if ( ! array_intersect( array_keys( self::roles() ), (array) $user->roles ) ) {
+				return $levels;
+			}
+
 			foreach ( $groups as $group ) {
 				$levels[ $group ] = $rule['groups'][ $group ] ?? self::LEVEL_NONE;
 			}

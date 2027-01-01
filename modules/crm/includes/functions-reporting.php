@@ -320,6 +320,11 @@ function erp_crm_customer_reporting_query( $start_date, $end_date, $filter_type 
 
     } // end switch
 
+    // $filter_type is used as a column name below, so only known columns pass
+    if ( ! in_array( $filter_type, [ 'life_stage', 'contact_owner', 'country' ], true ) ) {
+        $filter_type = 'life_stage';
+    }
+
     $results = \WeDevs\ERP\Framework\Models\People::select( $filter_type, \WeDevs\ORM\Eloquent\Facades\DB::raw( 'count(*) as total' ) );
 
     if ( $start_date ) {

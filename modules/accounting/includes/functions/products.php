@@ -70,7 +70,7 @@ function erp_acct_get_all_products( $args = [] ) {
         }
 
         // To use wpdb prepare, we need to add and %d=%d to achieve where 1=1
-        $sql .= " ORDER BY product.{$args['orderby']} {$args['order']} {$limit}";
+        $sql .= " ORDER BY product." . erp_sanitize_sql_column( $args['orderby'], 'id' ) . ' ' . erp_sanitize_sql_order( $args['order'], 'DESC' ) . " {$limit}";
 
         erp_disable_mysql_strict_mode();
 
@@ -392,7 +392,7 @@ function erp_acct_get_vendor_products( $args = [] ) {
             WHERE people.id = %d AND product.product_type_id <> %d", $args['vendor'], 3 );
 
         // Append the ORDER BY clause
-        $sql .= " ORDER BY product.{$args['orderby']} {$args['order']}";
+        $sql .= " ORDER BY product." . erp_sanitize_sql_column( $args['orderby'], 'id' ) . ' ' . erp_sanitize_sql_order( $args['order'], 'DESC' );
 
         // Append the LIMIT clause if needed
         if ( ! empty( $limit ) ) {

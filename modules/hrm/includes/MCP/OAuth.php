@@ -52,7 +52,7 @@ class OAuth {
 	/**
 	 * How long an authorization code may wait to be exchanged.
 	 */
-	const CODE_TTL = 600;
+	const CODE_TTL = 120;
 
 	/**
 	 * Registrations one address may make per hour.
@@ -62,7 +62,17 @@ class OAuth {
 	/**
 	 * Days an unused client registration is kept.
 	 */
-	const STALE_CLIENT_DAYS = 30;
+	const STALE_CLIENT_DAYS = 2;
+
+	/**
+	 * How many registrations that never led to a connection are kept at once.
+	 */
+	const MAX_UNUSED_CLIENTS = 500;
+
+	/**
+	 * Largest registration request accepted, in bytes.
+	 */
+	const MAX_REGISTRATION_BYTES = 8192;
 
 	/**
 	 * The token issuer.
@@ -293,6 +303,10 @@ class OAuth {
 
 		// A redirect URI is compared exactly, so it must not be altered.
 		$params['redirect_uri'] = isset( $_REQUEST['redirect_uri'] ) ? trim( (string) wp_unslash( $_REQUEST['redirect_uri'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+
+		// The state belongs to the app and must come back to it unchanged. It
+		// is encoded or escaped wherever it is written out.
+		$params['state'] = isset( $_REQUEST['state'] ) && is_string( $_REQUEST['state'] ) ? substr( (string) wp_unslash( $_REQUEST['state'] ), 0, 1024 ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 		// phpcs:enable WordPress.Security.NonceVerification
 
 		$client = $this->find_client( $params['client_id'] );
@@ -303,18 +317,16 @@ class OAuth {
 			wp_die( esc_html__( 'This sign-in request is not valid: the app is not registered with this site, or its return address does not match. Try connecting again from the app.', 'erp' ), '', [ 'response' => 400 ] );
 		}
 
+		// Anyone may register a client, so until a logged-in person has seen
+		// the consent screen this site must not send a browser to the client's
+		// address: that would make it an open redirector. Malformed requests
+		// are answered here instead.
 		if ( 'code' !== $params['response_type'] ) {
-			$this->redirect_back( $params, [ 'error' => 'unsupported_response_type' ] );
+			wp_die( esc_html__( 'This sign-in request is not valid: the app asked for a response type this site does not support. Try connecting again from the app.', 'erp' ), '', [ 'response' => 400 ] );
 		}
 
 		if ( '' === $params['code_challenge'] || 'S256' !== $params['code_challenge_method'] ) {
-			$this->redirect_back(
-				$params,
-				[
-					'error'             => 'invalid_request',
-					'error_description' => 'PKCE with the S256 method is required.',
-				]
-			);
+			wp_die( esc_html__( 'This sign-in request is not valid: the app did not send the proof key this site requires (PKCE, S256). Try connecting again from the app.', 'erp' ), '', [ 'response' => 400 ] );
 		}
 
 		if ( ! is_user_logged_in() ) {
@@ -327,13 +339,20 @@ class OAuth {
 		$post    = isset( $_SERVER['REQUEST_METHOD'] ) && 'POST' === $_SERVER['REQUEST_METHOD'];
 
 		if ( $post ) {
-			check_admin_referer( self::AUTHORIZE_ACTION );
+			check_admin_referer( self::consent_action( $params ) );
 
 			if ( ! $allowed || empty( $_POST['approve'] ) ) {
 				$this->redirect_back( $params, [ 'error' => 'access_denied' ] );
 			}
 
+			// Never more than the client asked for: a client that requested
+			// read only gets read only, whatever the form posts.
 			$scope = isset( $_POST['token_scope'] ) && 'read' === $_POST['token_scope'] ? 'read' : 'full';
+
+			if ( self::requested_read_only( $params ) ) {
+				$scope = 'read';
+			}
+
 			$code  = bin2hex( random_bytes( 32 ) );
 
 			set_transient(
@@ -380,6 +399,10 @@ class OAuth {
 
 		set_transient( $throttle, $attempts + 1, HOUR_IN_SECONDS );
 
+		if ( strlen( (string) $request->get_body() ) > self::MAX_REGISTRATION_BYTES ) {
+			return $this->oauth_error( 'invalid_client_metadata', 'The registration request is too large.' );
+		}
+
 		$body = json_decode( $request->get_body(), true );
 		$uris = is_array( $body ) && isset( $body['redirect_uris'] ) && is_array( $body['redirect_uris'] ) ? array_values( $body['redirect_uris'] ) : [];
 
@@ -395,6 +418,8 @@ class OAuth {
 
 		$name = isset( $body['client_name'] ) && is_string( $body['client_name'] ) ? sanitize_text_field( $body['client_name'] ) : '';
 		$name = '' === $name ? __( 'AI app', 'erp' ) : mb_substr( $name, 0, 100 );
+
+		self::evict_unused_clients();
 
 		$client_id = self::CLIENT_PREFIX . bin2hex( random_bytes( 16 ) );
 		$inserted  = $wpdb->insert(
@@ -440,6 +465,10 @@ class OAuth {
 			return $this->oauth_error( 'not_found', 'The MCP server is not enabled on this site.', 404 );
 		}
 
+		if ( ! self::is_secure_enough() ) {
+			return $this->oauth_error( 'invalid_request', 'This site does not use https, so it cannot issue tokens.', 400 );
+		}
+
 		$client_id = (string) $request->get_param( 'client_id' );
 		$grant     = (string) $request->get_param( 'grant_type' );
 
@@ -465,10 +494,13 @@ class OAuth {
 		$key  = self::code_key( $code );
 		$data = '' === $code ? false : get_transient( $key );
 
-		// A code is good once, whatever happens next.
-		delete_transient( $key );
+		// A code is good once, whatever happens next. Only the request that
+		// actually removed it may use it, so two requests racing with the same
+		// code cannot both be issued tokens.
+		$removed = false !== $data && delete_transient( $key );
 
-		if ( ! is_array( $data )
+		if ( ! $removed
+			|| ! is_array( $data )
 			|| ! hash_equals( (string) $data['client_id'], $client_id )
 			|| ! hash_equals( (string) $data['redirect_uri'], (string) $request->get_param( 'redirect_uri' ) )
 		) {
@@ -490,6 +522,70 @@ class OAuth {
 		$this->touch_client( $client_id );
 
 		return $this->token_response( $issued );
+	}
+
+	/**
+	 * Keep the number of never-used registrations bounded.
+	 *
+	 * Registration is open to anyone, and the per-address limit does not stop
+	 * a crowd of addresses. Past the ceiling the oldest unused registrations
+	 * make room, so the table cannot grow without end and a real app can
+	 * still register.
+	 *
+	 * @return void
+	 */
+	private static function evict_unused_clients(): void {
+		global $wpdb;
+
+		$clients = self::table();
+		$tokens  = TokenManager::table();
+
+		$unused = (int) $wpdb->get_var(
+			"SELECT COUNT(*) FROM {$clients} c LEFT JOIN {$tokens} t ON t.client_id = c.client_id WHERE t.id IS NULL" // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		);
+
+		if ( $unused < self::MAX_UNUSED_CLIENTS ) {
+			return;
+		}
+
+		$ids = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT c.id FROM {$clients} c LEFT JOIN {$tokens} t ON t.client_id = c.client_id
+				WHERE t.id IS NULL ORDER BY c.created_at ASC, c.id ASC LIMIT %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$unused - self::MAX_UNUSED_CLIENTS + 1
+			)
+		);
+
+		if ( $ids ) {
+			$wpdb->query( "DELETE FROM {$clients} WHERE id IN (" . implode( ',', array_map( 'absint', $ids ) ) . ')' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		}
+	}
+
+	/**
+	 * Whether this site may hand out and accept tokens over the connection in use.
+	 *
+	 * Codes and tokens are bearer secrets: on plain http anyone on the path
+	 * can read and replay them. A development site on the local machine is
+	 * let through, and a site that knows better can filter the answer.
+	 *
+	 * @return bool
+	 */
+	public static function is_secure_enough(): bool {
+		$host   = strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+		$secure = is_ssl() || 'https' === wp_parse_url( home_url(), PHP_URL_SCHEME );
+
+		if ( ! $secure ) {
+			$secure = in_array( $host, [ 'localhost', '127.0.0.1', '[::1]' ], true )
+				|| (bool) preg_match( '/\.(local|localhost|test|example|invalid)$/', $host );
+		}
+
+		/**
+		 * Filter whether MCP sign-in and token use is allowed on this connection.
+		 *
+		 * @param bool   $secure Whether the connection is https or a local development host.
+		 * @param string $host   The site's host name.
+		 */
+		return (bool) apply_filters( 'erp_hr_mcp_is_secure_enough', $secure, $host );
 	}
 
 	/**
@@ -520,7 +616,7 @@ class OAuth {
 	 * @return bool
 	 */
 	private static function is_acceptable_redirect( string $uri ): bool {
-		if ( strlen( $uri ) > 2000 || preg_match( '/[\s<>"\']/', $uri ) ) {
+		if ( strlen( $uri ) > 1000 || preg_match( '/[\s<>"\']/', $uri ) ) {
 			return false;
 		}
 
@@ -543,7 +639,20 @@ class OAuth {
 
 		// An app-specific scheme such as cursor://, but nothing a browser
 		// would run or read from disk.
-		return ! in_array( $scheme, [ 'javascript', 'data', 'vbscript', 'file', 'blob', 'about' ], true );
+		// The scheme must also be well formed, and not one that makes the
+		// browser dial, mail, or open another program on the person's machine.
+		if ( ! preg_match( '/^[a-z][a-z0-9+.-]*$/', $scheme ) || 0 === strpos( $scheme, 'ms-' ) ) {
+			return false;
+		}
+
+		$refused = [
+			'javascript', 'data', 'vbscript', 'file', 'blob', 'about', 'view-source', 'chrome', 'chrome-extension',
+			'tel', 'sms', 'mailto', 'callto', 'facetime', 'skype', 'intent', 'market', 'itms', 'itms-apps',
+			'ftp', 'sftp', 'ssh', 'smb', 'nfs', 'afp', 'telnet', 'ldap', 'ws', 'wss', 'jar', 'res', 'steam',
+			'search-ms', 'shell', 'cmd',
+		];
+
+		return ! in_array( $scheme, $refused, true );
 	}
 
 	/**
@@ -733,14 +842,51 @@ class OAuth {
 	 *
 	 * @return void
 	 */
+	/**
+	 * Whether the app asked for read access only.
+	 *
+	 * @param array<string, string> $params The authorization request.
+	 *
+	 * @return bool
+	 */
+	private static function requested_read_only( array $params ): bool {
+		$requested = preg_split( '/\s+/', trim( (string) ( $params['scope'] ?? '' ) ), -1, PREG_SPLIT_NO_EMPTY );
+
+		return [ 'read' ] === $requested;
+	}
+
+	/**
+	 * The nonce action for one consent screen.
+	 *
+	 * Tied to the app, its return address and its proof key, so a nonce
+	 * from one screen cannot approve a different request.
+	 *
+	 * @param array<string, string> $params The authorization request.
+	 *
+	 * @return string
+	 */
+	private static function consent_action( array $params ): string {
+		return self::AUTHORIZE_ACTION . '|' . hash( 'sha256', $params['client_id'] . '|' . $params['redirect_uri'] . '|' . $params['code_challenge'] );
+	}
+
 	private function render_consent( array $client, array $params, bool $allowed ): void {
-		$user = wp_get_current_user();
-		$host = (string) wp_parse_url( $params['redirect_uri'], PHP_URL_HOST );
-		$host = '' === $host ? (string) wp_parse_url( $params['redirect_uri'], PHP_URL_SCHEME ) . '://' : $host;
+		$user   = wp_get_current_user();
+		$scheme = strtolower( (string) wp_parse_url( $params['redirect_uri'], PHP_URL_SCHEME ) );
+		$host   = (string) wp_parse_url( $params['redirect_uri'], PHP_URL_HOST );
+
+		// Only an https address has a host that says who receives the access.
+		// For an app's own scheme, "host" is whatever the app typed, so the
+		// scheme is shown with it and nothing can pose as a known site.
+		if ( 'https' !== $scheme ) {
+			$host = $scheme . '://' . $host;
+		}
+
+		$read_only = self::requested_read_only( $params );
 
 		status_header( 200 );
 		header( 'Content-Type: text/html; charset=' . get_bloginfo( 'charset' ) );
 		header( 'X-Frame-Options: DENY' );
+		header( "Content-Security-Policy: frame-ancestors 'none'" );
 		?>
 		<!DOCTYPE html>
 		<html <?php language_attributes(); ?>>
@@ -757,7 +903,7 @@ class OAuth {
 		<div id="login">
 		<h1 style="font-size:20px;font-weight:600;text-align:center;margin-bottom:24px;"><?php esc_html_e( 'Connect an AI app', 'erp' ); ?></h1>
 		<form method="post" action="<?php echo esc_url( self::authorize_url() ); ?>">
-			<?php wp_nonce_field( self::AUTHORIZE_ACTION ); ?>
+			<?php wp_nonce_field( self::consent_action( $params ) ); ?>
 			<?php foreach ( $params as $key => $value ) : ?>
 				<input type="hidden" name="<?php echo esc_attr( $key ); ?>" value="<?php echo esc_attr( $value ); ?>" />
 			<?php endforeach; ?>
@@ -789,11 +935,11 @@ class OAuth {
 				</p>
 				<p style="margin-top:16px;">
 					<label>
-						<input type="radio" name="token_scope" value="full" checked="checked" />
+						<input type="radio" name="token_scope" value="full" <?php checked( ! $read_only ); ?> <?php disabled( $read_only ); ?> />
 						<?php esc_html_e( 'Everything I can access', 'erp' ); ?>
 					</label><br />
 					<label>
-						<input type="radio" name="token_scope" value="read" />
+						<input type="radio" name="token_scope" value="read" <?php checked( $read_only ); ?> />
 						<?php esc_html_e( 'Read only — it can never change anything', 'erp' ); ?>
 					</label>
 				</p>

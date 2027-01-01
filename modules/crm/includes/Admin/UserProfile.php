@@ -65,13 +65,13 @@ class UserProfile {
         $user = get_user_by( 'id', $user_id );
 
         if ( $new_crm_manager_role ) {
-            $user->add_role( $new_crm_manager_role );
+            $user->add_role( erp_crm_get_manager_role() );
         } else {
             $user->remove_role( erp_crm_get_manager_role() );
         }
 
         if ( $new_crm_agent_role ) {
-            $user->add_role( $new_crm_agent_role );
+            $user->add_role( erp_crm_get_agent_role() );
         } else {
             $user->remove_role( erp_crm_get_agent_role() );
         }

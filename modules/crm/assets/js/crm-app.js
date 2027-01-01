@@ -1,3 +1,20 @@
+if ( typeof window.erpCrmEscHtml !== 'function' ) {
+    /**
+     * Escape a value for use in HTML text or a quoted attribute.
+     */
+    window.erpCrmEscHtml = function( value ) {
+        return String( value === null || typeof value === 'undefined' ? '' : value )
+            .replace( /&/g, '&amp;' )
+            .replace( /</g, '&lt;' )
+            .replace( />/g, '&gt;' )
+            .replace( /"/g, '&quot;' )
+            .replace( /'/g, '&#039;' )
+            .replace( /`/g, '&#096;' )
+            .replace( /\{/g, '&#123;' )
+            .replace( /\}/g, '&#125;' );
+    };
+}
+
 /**
  * New Note Component
  *

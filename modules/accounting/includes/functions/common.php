@@ -5,31 +5,148 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
+ * Store one uploaded accounting attachment
+ *
+ * The file lands in the public uploads directory, so it gets a name that
+ * cannot be guessed, and the server path is kept out of what is returned.
+ *
+ * @param array $file One entry in the shape of $_FILES
+ *
+ * @return array `url` and `type`, or `error`
+ */
+function erp_acct_store_attachment( $file ) {
+    if ( ! function_exists( 'wp_handle_upload' ) ) {
+        require_once ABSPATH . 'wp-admin/includes/file.php';
+    }
+
+    $moved = wp_handle_upload(
+        $file,
+        [
+            'test_form'                => false,
+            'unique_filename_callback' => function ( $dir, $name, $ext ) {
+                $base = sanitize_file_name( pathinfo( $name, PATHINFO_FILENAME ) );
+
+                return strtolower( wp_generate_password( 20, false ) ) . '-' . $base . $ext;
+            },
+        ]
+    );
+
+    unset( $moved['file'] );
+
+    return $moved;
+}
+
+/**
+ * Check that a voucher is of the kind a route works on, and may still be changed
+ *
+ * The edit and void routes take a voucher number. Without this, the void
+ * route of one document type removed the ledger entries of any other type,
+ * and a voided document could be edited back into the books.
+ *
+ * @param int      $voucher_no
+ * @param string[] $types  Voucher types the route is for
+ * @param string   $action 'edit' or 'void'
+ *
+ * @return true|WP_Error
+ */
+function erp_acct_guard_voucher( $voucher_no, $types, $action = 'edit' ) {
+    global $wpdb;
+
+    $voucher_no = absint( $voucher_no );
+    $type       = erp_acct_get_transaction_type( $voucher_no );
+
+    if ( empty( $type ) || ! in_array( $type, (array) $types, true ) ) {
+        return new WP_Error( 'rest_trn_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
+    }
+
+    $tables = [
+        'invoice'              => 'erp_acct_invoices',
+        'payment'              => 'erp_acct_invoice_receipts',
+        'return_payment'       => 'erp_acct_invoice_receipts',
+        'bill'                 => 'erp_acct_bills',
+        'pay_bill'             => 'erp_acct_pay_bill',
+        'expense'              => 'erp_acct_expenses',
+        'check'                => 'erp_acct_expenses',
+        'purchase'             => 'erp_acct_purchase',
+        'pay_purchase'         => 'erp_acct_pay_purchase',
+        'receive_pay_purchase' => 'erp_acct_pay_purchase',
+    ];
+
+    if ( isset( $tables[ $type ] ) ) {
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name comes from the fixed list above.
+        $status = (int) $wpdb->get_var( $wpdb->prepare( "SELECT status FROM {$wpdb->prefix}{$tables[ $type ]} WHERE voucher_no = %d", $voucher_no ) );
+
+        // 8 is "void"
+        if ( 8 === $status ) {
+            return new WP_Error(
+                'rest_trn_void',
+                'void' === $action ? __( 'This transaction is already void.', 'erp' ) : __( 'A void transaction cannot be edited.', 'erp' ),
+                [ 'status' => 400 ]
+            );
+        }
+    }
+
+    return true;
+}
+
+/**
+ * Keep only attachment links that are plain http(s) URLs
+ *
+ * The list comes back from the browser and each entry is later printed as a
+ * link, so anything else (a javascript: URL, for one) is dropped.
+ *
+ * @param mixed $attachments
+ *
+ * @return array
+ */
+function erp_acct_sanitize_attachments( $attachments ) {
+    // Already serialised by an earlier step. Never revive objects from it.
+    if ( is_string( $attachments ) && is_serialized( $attachments ) ) {
+        $attachments = @unserialize( trim( $attachments ), [ 'allowed_classes' => false ] ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize
+    }
+
+    if ( empty( $attachments ) || ! is_array( $attachments ) ) {
+        return [];
+    }
+
+    $clean = [];
+
+    foreach ( $attachments as $attachment ) {
+        // esc_url_raw() lets relative paths through, so ask for the scheme first.
+        $url = is_string( $attachment ) && preg_match( '#^https?://#i', trim( $attachment ) )
+            ? esc_url_raw( trim( $attachment ), [ 'http', 'https' ] )
+            : '';
+
+        if ( '' !== $url ) {
+            $clean[] = $url;
+        }
+    }
+
+    return $clean;
+}
+
+/**
  * Upload attachments
  *
  * @return array
  */
 function erp_acct_upload_attachments( $files ) {
-    if ( ! function_exists( 'wp_handle_upload' ) ) {
-        require_once ABSPATH . 'wp-admin/includes/file.php';
+    $movefiles = [];
+
+    if ( empty( $files['name'] ) || ! is_array( $files['name'] ) ) {
+        return $movefiles;
     }
 
-    $attachments = [];
-    $movefiles   = [];
-
-    // Formatting request for upload
     for ( $i = 0; $i < count( $files['name'] ); $i++ ) {
-        $attachments[] = [
-            'name'     => wp_unslash( $files['name'][ $i ] ),
-            'type'     => $files['type'][ $i ],
-            'tmp_name' => wp_unslash( $files['tmp_name'][ $i ] ),
-            'error'    => $files['error'][ $i ],
-            'size'     => $files['size'][ $i ],
-        ];
-    }
-
-    foreach ( $attachments as $attachment ) {
-        $movefiles[] = wp_handle_upload( $attachment, [ 'test_form' => false ] );
+        $movefiles[] = erp_acct_store_attachment(
+            [
+                'name'     => sanitize_file_name( wp_unslash( $files['name'][ $i ] ) ),
+                'type'     => $files['type'][ $i ],
+                'tmp_name' => $files['tmp_name'][ $i ],
+                'error'    => $files['error'][ $i ],
+                'size'     => $files['size'][ $i ],
+            ]
+        );
     }
 
     return $movefiles;

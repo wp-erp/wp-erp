@@ -59,7 +59,8 @@ class EmailMailgun {
 	 */
 	public function __construct( $private_api_key, $region, $domain ) {
 		$this->private_api_key = $private_api_key;
-		$this->region          = $region;
+		// The host the API key is sent to. Only Mailgun's own two endpoints.
+		$this->region          = in_array( $region, array( 'api.mailgun.net', 'api.eu.mailgun.net' ), true ) ? $region : 'api.mailgun.net';
 		$this->domain          = $domain;
 
 		$this->init();

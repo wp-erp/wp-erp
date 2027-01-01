@@ -35,15 +35,6 @@ function round2(n: number): number {
 
 const INV_ACCT_TABLE = 'wp_erp_acct_invoice_account_details';
 
-async function ledgerVoucherSums(trnNo: string | number): Promise<{ debit: number; credit: number }> {
-    const rows = await dbUtils.dbQuery<{ d: string; c: string }>(
-        `SELECT IFNULL(SUM(debit),0) d, IFNULL(SUM(credit),0) c FROM ${TB_TABLE} WHERE trn_no = ?`,
-        [trnNo],
-    );
-    const r = rows[0];
-    return { debit: Number(r?.d ?? 0), credit: Number(r?.c ?? 0) };
-}
-
 /**
  * Resolve an invoice's voucher_no from its response `id`.
  * The detail tables key on voucher_no, which differs from the response `id`.
@@ -405,10 +396,9 @@ test.describe('Accounting REST — employee role is blocked', () => {
 // Where Bugs Hide — confirmed / known gaps (BUG-01, BUG-02, BUG-08)
 // ─────────────────────────────────────────────────────────────────────────────
 test.describe('Accounting REST — where bugs hide (admin)', () => {
-    test('ACCOUNTING-BUG-01 unbalanced journal is ACCEPTED (no dr==cr check)', { tag: ['@lite', '@accounting', '@admin'] }, async () => {
-        // CONFIRMED CODE GAP: JournalsController::create_journal sums total_dr/total_cr
-        // but never compares them; voucher_amount = total_dr. An unbalanced journal
-        // posts and permanently imbalances the trial balance.
+    test('ACCOUNTING-BUG-01 unbalanced journal is refused (dr must equal cr)', { tag: ['@lite', '@accounting', '@admin'] }, async () => {
+        // Was accepted: create_journal summed total_dr/total_cr but never compared them,
+        // so a one-sided voucher posted and imbalanced the trial balance.
         const payload = {
             trn_date: '2025-03-03',
             ref: 'PW-UNBAL',
@@ -419,15 +409,9 @@ test.describe('Accounting REST — where bugs hide (admin)', () => {
             ],
         };
         const [res, body] = await api.post(endPoints.acctJournals, { data: payload }, false);
-        // BUG CANDIDATE: unbalanced journal accepted (no dr==cr check) -> corrupt books.
-        expect(res.status(), 'unbalanced journal accepted (201)').toBe(201);
-        const voucher = String((body as { voucher_no?: unknown })?.voucher_no ?? '');
-        expect(voucher, 'unbalanced journal voucher returned').toBeTruthy();
-        const { debit, credit } = await ledgerVoucherSums(voucher);
-        // The ledger rows are one-sided: Σdebit (500) != Σcredit (400) for this voucher.
-        expect(round2(debit), 'ledger_details one-sided: dr 500').toBeCloseTo(500, 2);
-        expect(round2(credit), 'ledger_details one-sided: cr 400').toBeCloseTo(400, 2);
-        expect(round2(debit) === round2(credit), 'voucher is NOT balanced (bug)').toBe(false);
+        expect(res.status(), 'unbalanced journal refused').toBe(400);
+        expect((body as { code?: string })?.code).toBe('rest_journal_unbalanced');
+        expect((body as { voucher_no?: unknown })?.voucher_no, 'no voucher posted').toBeFalsy();
     });
 
     test('ACCOUNTING-BUG-02 invoice with no customer_id is accepted (200, no customer)', { tag: ['@lite', '@accounting', '@admin'] }, async () => {

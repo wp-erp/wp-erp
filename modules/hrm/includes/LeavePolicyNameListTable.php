@@ -55,10 +55,10 @@ class LeavePolicyNameListTable extends WP_List_Table {
     public function column_default( $item, $column_name ) {
         switch ( $column_name ) {
             case 'name':
-                return stripslashes( $item->name );
+                return esc_html( stripslashes( $item->name ) );
 
             case 'description':
-                return $item->description;
+                return wp_kses_post( $item->description );
 
             case 'created_at':
                 return erp_format_date( $item->created_at );
@@ -112,7 +112,7 @@ class LeavePolicyNameListTable extends WP_List_Table {
         $actions['edit']    = sprintf( '<a href="%s" class="erp-hr-leave-type-edit" data-id="%d">%s</a>', $edit_url, $item->id, esc_html__( 'Edit', 'erp' ) );
         $actions['delete']  = sprintf( '<a href="%s" class="submitdelete erp-hr-leave-type-delete" data-id="%d">%s</a>', $delete_url, $item->id, esc_html__( 'Delete', 'erp' ) );
 
-        return sprintf( '<strong>%s</strong> %2$s', $item->name, $this->row_actions( $actions ) );
+        return sprintf( '<strong>%s</strong> %2$s', esc_html( $item->name ), $this->row_actions( $actions ) );
     }
 
     /**

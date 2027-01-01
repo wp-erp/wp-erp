@@ -183,7 +183,7 @@ class ERPSettingsContactForms {
         }
 
         if ( ! erp_crm_is_current_user_manager() ) {
-            $response['msg'] = __( 'Unauthorized operation', 'erp' );
+            $this->send_error( __( 'Unauthorized operation', 'erp' ) );
         }
 
         if ( ! empty( $_POST['plugin'] ) && ! empty( $_POST['formId'] ) && ! empty( $_POST['map'] ) ) {

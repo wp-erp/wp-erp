@@ -111,11 +111,33 @@ class PeopleController extends \WeDevs\ERP\API\REST_Controller {
      *
      * @return array
      */
+    /**
+     * People types this controller may list
+     *
+     * The people table also holds CRM contacts and companies, which
+     * accounting has no business reading.
+     *
+     * @param WP_REST_Request $request
+     *
+     * @return array
+     */
+    protected function get_requested_types( $request ) {
+        $allowed = [ 'customer', 'employee', 'vendor' ];
+
+        if ( empty( $request['type'] ) ) {
+            return $allowed;
+        }
+
+        $types = array_values( array_intersect( $allowed, array_map( 'strval', (array) $request['type'] ) ) );
+
+        return ! empty( $types ) ? $types : $allowed;
+    }
+
     public function get_all_people( $request ) {
         $args = [
             'number' => ! empty( $request['per_page'] ) ? $request['per_page'] : 20,
             'offset' => ( $request['per_page'] * ( max( 1, (int) $request['page'] ) - 1 ) ),
-            'type'   => ! empty( $request['type'] ) ? $request['type'] : [ 'customer', 'employee', 'vendor' ],
+            'type'   => $this->get_requested_types( $request ),
             's'      => ! empty( $request['search'] ) ? $request['search'] : '',
         ];
 
@@ -172,9 +194,9 @@ class PeopleController extends \WeDevs\ERP\API\REST_Controller {
             return new WP_Error( 'rest_people_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
         }
 
-        $people = erp_get_people( $id );
+        $people = erp_acct_get_people_of_type( $id, [ 'customer', 'employee', 'vendor' ] );
 
-        if ( ! $people || is_wp_error( $people ) ) {
+        if ( ! $people ) {
             return new WP_Error( 'rest_people_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
         }
 
@@ -197,6 +219,10 @@ class PeopleController extends \WeDevs\ERP\API\REST_Controller {
         $id = (int) $request['id'];
 
         if ( empty( $id ) ) {
+            return new WP_Error( 'rest_people_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
+        }
+
+        if ( ! erp_acct_get_people_of_type( $id, [ 'customer', 'employee', 'vendor' ] ) ) {
             return new WP_Error( 'rest_people_invalid_id', __( 'Invalid resource id.', 'erp' ), [ 'status' => 404 ] );
         }
 

@@ -270,7 +270,7 @@ function erp_get_currencies_dropdown( $selected = '' ) {
 
 	foreach ( $currencies as $key => $value ) {
 		$select   = ( $key === $selected ) ? ' selected="selected"' : '';
-		$options .= sprintf( "<option value='%s'%s>%s</option>\n", esc_attr( $key ), $select, $value );
+		$options .= sprintf( "<option value='%s'%s>%s</option>\n", esc_attr( $key ), $select, erp_esc_template_html( $value ) );
 	}
 
 	return $options;
@@ -631,11 +631,11 @@ function erp_print_key_value( $label, $value, $sep = ' : ', $type = 'text' ) {
  */
 function erp_get_clickable( $type = 'email', $value = '' ) {
 	if ( 'email' === $type ) {
-		return sprintf( '<a href="mailto:%1$s">%1$s</a>', $value );
+		return sprintf( '<a href="%1$s">%2$s</a>', esc_url( 'mailto:' . $value ), esc_html( $value ) );
 	} elseif ( 'url' === $type ) {
-		return sprintf( '<a target="_blank" href="%1$s">%1$s</a>', $value );
+		return sprintf( '<a target="_blank" rel="noopener noreferrer" href="%1$s">%2$s</a>', esc_url( $value ), esc_html( $value ) );
 	} elseif ( 'phone' === $type ) {
-		return sprintf( '<a href="tel:%1$s">%1$s</a>', $value );
+		return sprintf( '<a href="%1$s">%2$s</a>', esc_url( 'tel:' . $value, [ 'tel' ] ), esc_html( $value ) );
 	}
 }
 
@@ -1416,8 +1416,10 @@ function erp_process_csv_export() {
 		return new \WP_Error( 'no-permission', __( 'Sorry ! You do not have permission to access this page', 'erp' ) );
 	}
 
+	// Every employee holds erp_list_employee, so it cannot guard a full export
+	// of everyone's personal details. Exporting is a manager task.
 	$capability_for_type = array(
-		'employee' => 'erp_list_employee',
+		'employee' => 'erp_create_employee',
 		'contact'  => 'erp_crm_list_contact',
 		'company'  => 'erp_crm_list_contact', // NB: no capability for company in CRM so using contact capability
 		'customer' => 'erp_ac_view_customer',
@@ -1484,6 +1486,17 @@ function erp_process_csv_export() {
 				foreach ( $custom_options as $field ) {
 					$custom_fields[] = $field['name'];
 				}
+			}
+
+			// Only export columns the export form offers. A free-form field name
+			// would read any property of the record, the password hash included.
+			$exportable     = erp_get_import_export_fields();
+			$allowed_fields = isset( $exportable[ $type ]['fields'] ) ? (array) $exportable[ $type ]['fields'] : array();
+			$allowed_fields = array_merge( $allowed_fields, $custom_fields );
+			$fields         = array_values( array_intersect( $fields, $allowed_fields ) );
+
+			if ( empty( $fields ) ) {
+				return new \WP_Error( 'no-fields', __( 'No valid field selected for export.', 'erp' ) );
 			}
 
 			if ( $is_people ) {
@@ -3264,7 +3277,6 @@ function erp_fetch_web_feed_items_rest() {
 		$url,
 		array(
 			'timeout'   => 15,
-			'sslverify' => false,
 		)
 	);
 
@@ -3310,7 +3322,6 @@ function erp_fetch_web_feed_items_rss() {
 		$url,
 		array(
 			'timeout'   => 15,
-			'sslverify' => false,
 		)
 	);
 
@@ -4442,6 +4453,40 @@ function erp_get_message( $args = array() ) {
 }
 
 /**
+ * Make a column name from a request safe to hand to a query builder
+ *
+ * The Eloquent bridge wraps identifiers in backticks but does not escape a
+ * backtick inside them, so a column name must never carry anything but a
+ * plain identifier (optionally `table.column`).
+ *
+ * @param mixed  $column  Requested column
+ * @param string $default Column to use when the requested one is not a plain identifier
+ *
+ * @return string
+ */
+function erp_sanitize_sql_column( $column, $default = 'id' ) {
+	if ( is_string( $column ) && preg_match( '/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$/', $column ) ) {
+		return $column;
+	}
+
+	return $default;
+}
+
+/**
+ * Normalise a sort direction to ASC or DESC
+ *
+ * @param mixed  $order   Requested direction
+ * @param string $default Direction to use when the requested one is neither
+ *
+ * @return string
+ */
+function erp_sanitize_sql_order( $order, $default = 'ASC' ) {
+	$order = is_string( $order ) ? strtoupper( trim( $order ) ) : '';
+
+	return in_array( $order, array( 'ASC', 'DESC' ), true ) ? $order : $default;
+}
+
+/**
  * Convert a serialized corrupted String to an array
  *
  * @since 1.10.0
@@ -4459,7 +4504,11 @@ function erp_serialize_string_to_array( $serialized_string ) {
 		$serialized_string
 	);
 
-	return unserialize( $data );
+	// Plain data only: the string comes from a stored option, and an object in
+	// it would be built, and its magic methods run, on every admin page.
+	$result = is_string( $data ) ? @unserialize( $data, array( 'allowed_classes' => false ) ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+
+	return is_array( $result ) ? $result : array();
 }
 
 /**

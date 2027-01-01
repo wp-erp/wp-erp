@@ -86,7 +86,7 @@ function erp_hr_get_designations( $args = [] ) {
         }
 
         $results = $designation
-            ->orderBy( $args['orderby'], $args['order'] )
+            ->orderBy( erp_sanitize_sql_column( $args['orderby'], 'id' ), erp_sanitize_sql_order( $args['order'], 'DESC' ) )
             ->get()
             ->toArray();
 
@@ -197,7 +197,7 @@ function erp_hr_get_designation_dropdown( $selected = '' ) {
 
     if ( $designations ) {
         foreach ( $designations as $key => $title ) {
-            $dropdown .= sprintf( "<option value='%s'%s>%s</option>\n", $key, selected( $selected, $key, false ), $title );
+            $dropdown .= sprintf( "<option value='%s'%s>%s</option>\n", esc_attr( $key ), selected( $selected, $key, false ), erp_esc_template_html( $title ) );
         }
     }
 
